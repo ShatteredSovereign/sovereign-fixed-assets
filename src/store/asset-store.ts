@@ -15,6 +15,7 @@ import {
   writeFileAtomic,
 } from '../core/fs-atomic.ts';
 import { assertNonNegativeCents, BPS_ONE_HUNDRED } from '../core/money.ts';
+import { assertDisposalOnOrAfterPlacedInService, assertSupportedMacrsClass } from '../engine/asset-validation.ts';
 import { computeExchange1031, type Exchange1031Input } from '../engine/disposals.ts';
 import type { AssetRecord, DisposalEvent, Exchange1031Result } from '../engine/types.ts';
 import type { TaxRegime } from '../tax-tables/statutory-limits.ts';
@@ -117,6 +118,7 @@ export class FixedAssetsStore {
     const target = idx >= 0 ? current[idx] : undefined;
     if (target === undefined) fail('ASSET_NOT_FOUND', `Asset not found: "${assetId}"`);
     if (target.disposal !== undefined) fail('ALREADY_DISPOSED', `Asset "${assetId}" is already disposed`);
+    assertDisposalOnOrAfterPlacedInService(disposal.disposedDate, target.placedInServiceDate, assetId);
     const updated: AssetRecord = { ...target, disposal };
     const next = [...current];
     next[idx] = updated;
@@ -177,6 +179,7 @@ function validateAssetInput(asset: AssetRecord): void {
     fail('INVALID_INPUT', 'Asset id and name are required');
   }
   parseIsoDate(asset.placedInServiceDate);
+  assertSupportedMacrsClass(asset.propertyClass, asset.id);
   assertNonNegativeCents(asset.costCents, 'cost');
   assertNonNegativeCents(asset.sec179RequestedCents, 'sec179Requested');
   assertNonNegativeCents(asset.gaap.salvageValueCents, 'salvageValue');

@@ -7,12 +7,12 @@ import { parseCsv, serializeCsv } from '../core/csv.ts';
 import { parseIsoDate } from '../core/dates.ts';
 import { fail } from '../core/errors.ts';
 import { BPS_ONE_HUNDRED, centsToDecimalString, parseMoneyToCents } from '../core/money.ts';
+import { SUPPORTED_MACRS_CLASSES } from '../engine/asset-validation.ts';
 import type { AssetCategory, AssetRecord, PropertyClass } from '../engine/types.ts';
 
 /** Supported CSV import dialects. */
 export type CsvImportFormat = 'auto' | 'sovereign' | 'asset-keeper' | 'fixed-assets-cs';
 
-const SUPPORTED_MACRS_CLASSES = [3, 5, 7, 10, 15, 20, 27.5, 39] as const;
 const VALID_CLASSES = new Set<number>(SUPPORTED_MACRS_CLASSES);
 
 const VALID_CATEGORIES = new Set<AssetCategory>([

@@ -22,9 +22,9 @@ import {
   type BookType,
   type CsvImportFormat,
   type ListedPropertyType,
-  type PropertyClass,
   type TaxRegime,
 } from '../index.ts';
+import { assertDisposalOnOrAfterPlacedInService, parseMacrsClassInput } from '../engine/asset-validation.ts';
 
 /** Parsed CLI flags map. */
 export type FlagMap = ReadonlyMap<string, string>;
@@ -79,7 +79,7 @@ export function cmdInit(flags: FlagMap): string {
 /** Add a fixed asset to the register. */
 export function cmdAdd(flags: FlagMap): string {
   const store = openStore(flags);
-  const cls = Number(flagStr(flags, 'class', '5')) as PropertyClass;
+  const cls = parseMacrsClassInput(flagStr(flags, 'class', '5'));
   const asset: AssetRecord = {
     id: flagStr(flags, 'id'),
     name: flagStr(flags, 'name'),
@@ -147,8 +147,13 @@ export function cmdProject(flags: FlagMap): string {
 /** Record an asset disposal. */
 export function cmdDispose(flags: FlagMap): string {
   const store = openStore(flags);
+  const id = flagStr(flags, 'id');
   const date = flagStr(flags, 'date');
-  const updated = store.recordDisposal(flagStr(flags, 'id'), {
+  const existing = store.getAsset(id);
+  if (existing !== null) {
+    assertDisposalOnOrAfterPlacedInService(date, existing.placedInServiceDate, id);
+  }
+  const updated = store.recordDisposal(id, {
     disposedDate: date,
     proceedsCents: parseMoneyToCents(flagStr(flags, 'proceeds', '0')),
     sellingExpensesCents: parseMoneyToCents(flagStr(flags, 'expenses', '0')),

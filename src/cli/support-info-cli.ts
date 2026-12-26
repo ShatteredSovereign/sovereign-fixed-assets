@@ -12,6 +12,7 @@ import {
   readLicenseKeyFile,
   type SupportInfoOptions,
 } from '../support/support-info.ts';
+import { assertKnownArgvFlags } from './known-flags.ts';
 
 export const SUPPORT_INFO_COMMAND = 'support-info';
 export const SUPPORT_INFO_HELP =
@@ -59,7 +60,13 @@ export function trySupportOrBillingCommand(
   argv: readonly string[],
   options: { readonly appSlug: string; readonly taxPackVersion: string },
 ): string | null {
-  if (isSupportInfoRequest(argv)) return renderSupportInfoCommand(argv.slice(1), { taxPackVersion: options.taxPackVersion });
-  if (isBillingRequest(argv)) return renderBillingCommand(argv.slice(1), options);
+  if (isSupportInfoRequest(argv)) {
+    assertKnownArgvFlags('support-info', argv.slice(1));
+    return renderSupportInfoCommand(argv.slice(1), { taxPackVersion: options.taxPackVersion });
+  }
+  if (isBillingRequest(argv)) {
+    assertKnownArgvFlags('billing', argv.slice(1));
+    return renderBillingCommand(argv.slice(1), options);
+  }
   return null;
 }

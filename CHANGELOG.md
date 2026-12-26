@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fail closed on unsupported MACRS classes at `sfa add` and `FixedAssetsStore.addAsset` / `importAssets`. Supported classes are 3, 5, 7, 10, 15, 20, 27.5, and 39. Depreciation, Form 4562, and projections now raise a domain error for a corrupted stored class instead of a TypeError.
+- Reject a disposal date that precedes the asset placed-in-service date at `sfa dispose` and `FixedAssetsStore.recordDisposal`, leaving the ledger unchanged.
+- Reject unknown CLI flags with a non-zero exit and a clear error instead of ignoring them.
 - npm package contents: the published tarball now includes `SECURITY.md` alongside `README.md`, `LICENSE`, and `CHANGELOG.md`, and explicitly excludes source maps (`*.map`) and `*.tsbuildinfo` build metadata.
 - `sfa --help` now lists `sfa support-info` with the `sfa` prefix and the same 2-space indent as the other commands.
 - Zero-PII Support Info: `support-info [--json] [--license-file <path> --public-key-file <path>]` prints app, exact package version, short build SHA, tax/rules pack version, entitlement tier, license type, entitled-through date, and OS/arch/Node only. The local Web UI gains a collapsed **Support Info** panel with **Copy Support Info** and an `mailto:support@infinitesystems.org` link carrying only that header. No telemetry, no network calls.

@@ -24,6 +24,7 @@ import {
   type FlagMap,
 } from './commands.ts';
 import { buildFeedbackDraft, formatFeedbackText } from './feedback.ts';
+import { assertKnownCliFlags } from './known-flags.ts';
 import { processTerminalFacts, showStarLinks, STAR_LINKS_HELP, type TerminalFacts } from './star-links.ts';
 import { buildAgeHintLine, TOOL_RELEASE_DATE, TOOL_VERSION } from './update-notice.ts';
 
@@ -93,6 +94,14 @@ function isHelpRequest(cmd: string | undefined): boolean {
 
 /** Run the CLI with explicit argv and IO streams (returns exit code). */
 export async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
+  try {
+    return await runCliInner(argv, io);
+  } catch (err) {
+    return emitCliError(err, io);
+  }
+}
+
+async function runCliInner(argv: readonly string[], io: CliIo): Promise<number> {
   const facts = io.terminal ?? processTerminalFacts(argv);
   emitAgeHint(argv, facts, io);
 
@@ -157,14 +166,15 @@ async function dispatchCommand(
   facts: TerminalFacts,
   io: CliIo,
 ): Promise<number> {
-  try {
-    return await executeCommand(cmd, flags, facts, io);
-  } catch (err) {
-    const code = err instanceof FixedAssetError ? err.code : 'ERROR';
-    const msg = err instanceof Error ? err.message : String(err);
-    io.stderr(`[${code}] ${msg}\n`);
-    return 1;
-  }
+  assertKnownCliFlags(cmd, flags);
+  return await executeCommand(cmd, flags, facts, io);
+}
+
+function emitCliError(err: unknown, io: CliIo): number {
+  const code = err instanceof FixedAssetError ? err.code : 'ERROR';
+  const msg = err instanceof Error ? err.message : String(err);
+  io.stderr(`[${code}] ${msg}\n`);
+  return 1;
 }
 
 /** Format a CheckUpdateResult for human terminal output. */
