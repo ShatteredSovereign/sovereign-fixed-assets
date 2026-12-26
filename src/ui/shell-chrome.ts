@@ -85,3 +85,5 @@ function renderTutorial(): string {
 export function renderOverlays(): string {
   return renderPalette() + renderTutorial();
 }
+
+export { withSupportInfoPanel } from './support-info-panel.ts';
