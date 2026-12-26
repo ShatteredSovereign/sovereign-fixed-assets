@@ -15,6 +15,7 @@ import { isRealPropertyClass } from './mid-quarter.ts';
 import type { AssetRecord, AssetYearDepreciation, BookType, Convention, DepreciationMethod } from './types.ts';
 
 const HALF_USE_BPS = 5_000n;
+const FULL_DISPOSAL_BPS = 10_000n;
 const RESIDENTIAL_CLASS = 27.5;
 const NONRESIDENTIAL_CLASS = 39;
 const ADS_RESIDENTIAL_LIFE = 30;
@@ -38,7 +39,7 @@ export function computeTaxBookYear(input: TaxBookYearInput): AssetYearDepreciati
   const placed = parseIsoDate(asset.placedInServiceDate);
   if (targetYear < placed.year) return null;
   const disposedYear = asset.disposal !== undefined ? parseIsoDate(asset.disposal.disposedDate).year : null;
-  if (disposedYear !== null && targetYear > disposedYear) return null;
+  if (disposedYear !== null && targetYear > disposedYear && isFullTaxDisposal(asset)) return null;
 
   const limits = getAnnualTaxLimitsForAsset(placed.year, regime, asset.acquisitionDate, asset.placedInServiceDate);
   const bizBasis = mulBps(asset.costCents, asset.businessUseBps);
@@ -53,10 +54,14 @@ export function computeTaxBookYear(input: TaxBookYearInput): AssetYearDepreciati
     bizBasis, regularBasis, sec179, bonus, rates, limits,
   });
   return buildTaxRow({
-    input, placedYear: placed.year, method, bizBasis, sec179, bonus,
+    input, placedYear: placed.year, method, bizBasis: acc.effectiveBizBasis, sec179, bonus,
     totalCurrent: acc.resultYearDepr, priorAccum: acc.priorAccum,
     capApplied: acc.capApplied, sec280fCapCents: acc.sec280fCapCents,
   });
+}
+
+function isFullTaxDisposal(asset: AssetRecord): boolean {
+  return asset.disposal !== undefined && asset.disposal.disposedPortionBps >= FULL_DISPOSAL_BPS;
 }
 
 function resolveYear1Sec179(input: TaxBookYearInput, bizBasis: bigint, lowBizUse: boolean): bigint {

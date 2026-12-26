@@ -9,6 +9,7 @@ import { runPortfolioDepreciation } from '../engine/portfolio.ts';
 import type { AssetRecord } from '../engine/types.ts';
 import type { FixedAssetsStore, SeatRole } from './asset-store.ts';
 import { clientBookId, getClientAssetBook, persistRolledClientYear, type ClientAssetBook } from './client-books.ts';
+import { filterAssetsForClient } from './client-book-codec.ts';
 import type { SerializedRolloverLink } from './ledger-schema.ts';
 
 const FULL_DISPOSAL_BPS = 10_000n;
@@ -65,7 +66,7 @@ function persistRollover(
   if (getClientAssetBook(store, input.clientId, targetTaxYear) !== null) {
     fail('CLIENT_BOOK_IMMUTABLE', `Target year ${targetTaxYear} already has an immutable client book`);
   }
-  const classified = classifySourceAssets(sourceBook);
+  const classified = classifySourceAssets(sourceBook, input.clientId);
   const carried = carryForwardAssets(sourceBook, classified.carried, input);
   const targetBook = buildTargetBook(input, sourceBook, carried, targetTaxYear);
   const summary = toSummary(classified);
@@ -100,13 +101,13 @@ function findExistingRollover(
   };
 }
 
-function classifySourceAssets(sourceBook: ClientAssetBook): {
+function classifySourceAssets(sourceBook: ClientAssetBook, clientId: string): {
   readonly carried: readonly AssetRecord[];
   readonly excluded: readonly AssetRecord[];
 } {
   const carried: AssetRecord[] = [];
   const excluded: AssetRecord[] = [];
-  for (const asset of sourceBook.assets) {
+  for (const asset of filterAssetsForClient(sourceBook.assets, clientId)) {
     if (isFullyDisposedInYear(asset, sourceBook.taxYear)) excluded.push(asset);
     else carried.push(asset);
   }
@@ -118,7 +119,7 @@ function carryForwardAssets(
   assets: readonly AssetRecord[],
   input: RolloverClientYearInput,
 ): AssetRecord[] {
-  const run = runPortfolioDepreciation(sourceBook.assets, {
+  const run = runPortfolioDepreciation(filterAssetsForClient(sourceBook.assets, input.clientId), {
     taxYear: sourceBook.taxYear,
     book: 'federal-tax',
     regime: input.regime ?? 'obbba',

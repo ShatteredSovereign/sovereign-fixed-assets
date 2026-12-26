@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Security
+
+- Fail-closed client isolation: `snapshotClientYear`, rollover, and the SHA-256 client-binder archive include only assets whose `clientId` exactly matches the requested client. Assets tagged to a different client are never copied or relabeled into another client's book. Untagged legacy assets are excluded unless `includeUntaggedLegacy` is explicitly set.
+
+### Fixed
+
+- Luxury passenger automobiles that claim 100% bonus depreciation and hit the §280F first-year ceiling now recover unrecovered basis in later recovery years under the Rev. Proc. 2019-13 safe harbor, then continue at the Year 4+ §280F ceiling after the recovery period until business-use basis is fully recovered.
+- Partial disposals reduce depreciable basis by the retained portion and continue depreciating that retained share through the remaining recovery life. Full disposals still stop depreciation after the disposal year.
+
 - Wave 2 P2: §280F passenger-auto cap remains a ceiling (`allowed = min(tentative, businessUseCap)`); depreciation rows now surface business-use-prorated `sec280fCapCents`. TY2025 assets that omit `acquisitionDate` default conservatively to 40% TCJA bonus and emit `MISSING_TY2025_ACQUISITION_DATE`; optional `strictTy2025AcquisitionDate` fails closed.
 - Client-file YoY linking: optional `clientId` / `engagementId`, year-scoped immutable client books, idempotent rollover, additive 1.0.0 → 1.1.0 ledger migration, and a portable SHA-256 client-binder archive (`sovereign.fixed-assets.client-archive.v1`).
 - Spec D statutory fixes (CPA REVIEW ITEM before taxpayer filing): exact Mid-Quarter `> 40%` BigInt test; per-asset TY2025 `acquisitionDate` 40%/100% bonus split (P.L. 119-21 §70301 / Notice 2026-11); TY2026 §280F caps per Rev. Proc. 2026-15; Form 4562 Part I Lines 2/8/9/11/12 faithful to the IRS form; post-1986 straight-line real property reports `$0` ordinary §1250 recapture and unrecaptured §1250 gain.

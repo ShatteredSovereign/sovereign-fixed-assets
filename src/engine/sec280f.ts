@@ -2,6 +2,7 @@
  * IRC §280F passenger-automobile depreciation ceiling.
  * The statutory cap is a ceiling, never a floor: allowed = min(tentative, businessUseCap).
  * CPA REVIEW ITEM: Rev. Proc. 2025-16 / 2026-15 §280F caps must be reviewed before filing.
+ * Unrecovered basis after a capped 100% bonus year follows Rev. Proc. 2019-13.
  */
 import { minBig, mulBps } from '../core/money.ts';
 import { luxuryAutoCapForRecoveryYear, type AnnualTaxLimits } from '../tax-tables/statutory-limits.ts';
@@ -45,4 +46,25 @@ export function applySec280fCeiling(input: Sec280fCeilingInput): Sec280fCeilingR
     capApplied: allowedCents < input.tentativeCents,
     sec280fCapCents,
   };
+}
+
+/** True when Rev. Proc. 2019-13 safe-harbor recovery applies (100% bonus, no §179). */
+export function usesPassengerAutoSafeHarbor(
+  asset: AssetRecord,
+  bonusCents: bigint,
+  sec179Cents: bigint,
+  bizBasisCents: bigint,
+): boolean {
+  if (asset.listedProperty !== 'passenger-auto') return false;
+  if (sec179Cents > 0n || bonusCents <= 0n) return false;
+  return bonusCents === bizBasisCents;
+}
+
+/** True when a passenger auto still has unrecovered basis after the MACRS table ends. */
+export function isPassengerAutoPostRecovery(
+  asset: AssetRecord,
+  recoveryYear: number,
+  tableLength: number,
+): boolean {
+  return asset.listedProperty === 'passenger-auto' && recoveryYear > tableLength;
 }
