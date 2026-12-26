@@ -10,7 +10,7 @@ import type { Form4562Workpaper } from '../reports/form-4562.ts';
 import type { Form4797Workpaper } from '../reports/form-4797.ts';
 import { escapeHtml } from './brand.ts';
 import { renderClientScript, THEME_BOOT_SCRIPT } from './client-script.ts';
-import { FIXED_ASSETS_EXTRA_CSS, PROJECTION_SCRIPT, renderBookVsTaxPanel, renderProjectionPanel } from './panels.ts';
+import { CSV_IMPORT_CSS, CSV_IMPORT_SCRIPT, FIXED_ASSETS_EXTRA_CSS, PROJECTION_SCRIPT, renderBookVsTaxPanel, renderImportCard, renderProjectionPanel } from './panels.ts';
 import { injectBillingPanel, renderOverlays, renderTopbar, TUTORIAL_STORAGE_KEY, withSupportInfoPanel } from './shell-chrome.ts';
 import { renderStylesheet } from './styles.ts';
 
@@ -41,7 +41,7 @@ export function renderDashboardHtml(data: DashboardRenderInput): string {
     '<link rel="icon" href="/assets/crown.png">',
     '<title>Sovereign Fixed Assets</title>',
     '<script>' + THEME_BOOT_SCRIPT + '</script>',
-    '<style>' + renderStylesheet() + '\n' + FIXED_ASSETS_EXTRA_CSS + '</style></head><body>',
+    '<style>' + renderStylesheet() + '\n' + FIXED_ASSETS_EXTRA_CSS + '\n' + CSV_IMPORT_CSS + '</style></head><body>',
     renderTopbar(badge),
     '<main>',
     renderContextLine(data),
@@ -52,10 +52,12 @@ export function renderDashboardHtml(data: DashboardRenderInput): string {
     renderBookVsTaxPanel(assets, context.taxYear),
     renderFormsSummary(form4562, form4797),
     renderAddAssetCard(context.activeSeatRole === 'read-only'),
+    renderImportCard(context.activeSeatRole === 'read-only'),
     '</main>',
     renderOverlays(),
     '<script>' + renderClientScript(TUTORIAL_STORAGE_KEY) + '</script>',
     '<script>' + PROJECTION_SCRIPT + '</script>',
+    '<script>' + CSV_IMPORT_SCRIPT + '</script>',
     '</body></html>',
   ].join('');
   return injectBillingPanel(withSupportInfoPanel(html, '2026.1'), 'fixed-assets');
@@ -63,7 +65,15 @@ export function renderDashboardHtml(data: DashboardRenderInput): string {
 
 function renderContextLine(data: DashboardRenderInput): string {
   const ctx = data.context;
-  return '<p class="hint" id="context-line">Seat: ' + escapeHtml(ctx.activeSeatName) + ' (' + escapeHtml(ctx.activeSeatRole) + ') · Contract: sovereign.module.v1 · sovereign.fixed-assets.v1 · Data: ' + escapeHtml(data.storageDir) + '</p>';
+  return '<p class="hint" id="context-line">Seat: ' + escapeHtml(ctx.activeSeatName) + ' (' + escapeHtml(ctx.activeSeatRole) + ') · Contract: sovereign.module.v1 · sovereign.fixed-assets.v1 · Data: ' + escapeHtml(data.storageDir) + profileBits(ctx) + '</p>';
+}
+
+function profileBits(ctx: DashboardRenderInput['context']): string {
+  const bits: string[] = [];
+  if (ctx.entityType !== undefined && ctx.entityType.length > 0) bits.push('Entity: ' + escapeHtml(ctx.entityType));
+  if (ctx.fiscalYearStart !== undefined && ctx.fiscalYearStart.length > 0) bits.push('FY start: ' + escapeHtml(ctx.fiscalYearStart));
+  if (ctx.stateCode !== undefined && ctx.stateCode.length > 0) bits.push('State: ' + escapeHtml(ctx.stateCode));
+  return bits.length === 0 ? '' : ' · ' + bits.join(' · ');
 }
 
 function renderBookNav(activeBook: BookType): string {

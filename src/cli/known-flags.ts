@@ -18,7 +18,7 @@ const COMMAND_FLAGS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['gl-export', flagSet(['dir', 'year', 'book'])],
   ['import-csv', flagSet(['dir', 'json', 'file', 'format'])],
   ['export-csv', flagSet(['dir', 'out'])],
-  ['ui', flagSet(['dir', 'port', 'year'])],
+  ['ui', flagSet(['dir', 'port', 'year', 'host', 'open'])],
   ['check-update', flagSet(['json'])],
   ['update', flagSet(['json'])],
   ['feedback', flagSet(['json', 'type', 'title', 'summary'])],

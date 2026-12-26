@@ -102,7 +102,18 @@ export {
   type GlJournalLine,
   type GlSyncBatch,
 } from './reports/gl-sync.ts';
-export { exportAssetsToCsv, importAssetsFromCsv, type CsvImportFormat } from './reports/csv-migration.ts';
+export { exportAssetsToCsv, importAssetsFromCsv, importAssetsFromCsvDetailed, type CsvImportDetailedResult, type CsvImportFormat } from './reports/csv-migration.ts';
+export { importQuickBooksFixedAssetCsv, type QuickBooksImportResult, type QuickBooksImportWarning } from './reports/quickbooks-csv.ts';
+export {
+  ENTITY_PROFILE_FILENAME,
+  ENTITY_PROFILE_SCHEMA,
+  parseEntityProfile,
+  readEntityProfile,
+  writeEntityProfile,
+  type EntityProfile,
+  type EntityProfileWriteInput,
+} from './store/entity-profile.ts';
+export { openWorkspaceContext, type OpenWorkspaceOptions } from './store/workspace-context.ts';
 export { canonicalEquals, canonicalJson, canonicalSha256, parseCanonicalJson, toCanonicalValue } from './core/fs-atomic.ts';
 export { FixedAssetsStore, type SeatRole } from './store/asset-store.ts';
 export { migrateLedgerDocument, type LedgerDocument } from './store/ledger-schema.ts';
@@ -141,4 +152,4 @@ export {
   type SuiteContextState,
 } from './module/contract.ts';
 export { escapeHtml, renderDashboardHtml, type DashboardRenderInput } from './ui/views.ts';
-export { startFixedAssetsUiServer, type FixedAssetsUiServer } from './ui/server.ts';
+export { assertLoopbackHost, startFixedAssetsUiServer, type FixedAssetsUiServer } from './ui/server.ts';

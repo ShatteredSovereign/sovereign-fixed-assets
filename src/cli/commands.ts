@@ -4,27 +4,21 @@
 import { resolve } from 'node:path';
 import {
   buildGlSyncBatch,
-  createStandaloneContext,
-  exportAssetsToCsv,
   FixedAssetsStore,
   formatCents,
   generateForm4562,
   generateForm4797,
-  importAssetsFromCsv,
   parseMoneyToCents,
   projectPortfolioDepreciation,
-  readRegularFileSafe,
   runPortfolioDepreciation,
-  startFixedAssetsUiServer,
-  writeFileAtomic,
   type AssetCategory,
   type AssetRecord,
   type BookType,
-  type CsvImportFormat,
   type ListedPropertyType,
   type TaxRegime,
 } from '../index.ts';
 import { assertDisposalOnOrAfterPlacedInService, parseMacrsClassInput } from '../engine/asset-validation.ts';
+import { readEntityProfile } from '../store/entity-profile.ts';
 
 /** Parsed CLI flags map. */
 export type FlagMap = ReadonlyMap<string, string>;
@@ -60,20 +54,30 @@ function consumeFlagToken(args: readonly string[], idx: number, flags: Map<strin
   return idx;
 }
 
-function flagStr(flags: FlagMap, key: string, fallback = ''): string {
+/** Read a CLI flag with an optional fallback. */
+export function flagStr(flags: FlagMap, key: string, fallback = ''): string {
   return flags.get(key) ?? fallback;
 }
 
-function openStore(flags: FlagMap): FixedAssetsStore {
+/** Open the fixed-assets store for --dir (default cwd). */
+export function openStore(flags: FlagMap): FixedAssetsStore {
   return new FixedAssetsStore(resolve(flagStr(flags, 'dir', process.cwd())));
 }
 
 /** Initialize an empty fixed-assets ledger in the chosen directory. */
 export function cmdInit(flags: FlagMap): string {
+  const dir = resolve(flagStr(flags, 'dir', process.cwd()));
   const store = openStore(flags);
   store.init();
-  const payload = { initialized: true, moduleDir: store.moduleDir };
-  return flags.has('json') ? toJson(payload) : `Initialized fixed-assets ledger at ${store.moduleDir}`;
+  const profile = readEntityProfile(dir);
+  const payload = {
+    initialized: true,
+    moduleDir: store.moduleDir,
+    ...(profile !== null && profile.legalName.length > 0 ? { companyName: profile.legalName } : {}),
+  };
+  if (flags.has('json')) return toJson(payload);
+  const company = profile !== null && profile.legalName.length > 0 ? ` for ${profile.legalName}` : '';
+  return `Initialized fixed-assets ledger at ${store.moduleDir}${company}`;
 }
 
 /** Add a fixed asset to the register. */
@@ -206,32 +210,3 @@ export function cmdGlExport(flags: FlagMap): string {
   return toJson(buildGlSyncBatch(store.listAssets(), year, book));
 }
 
-/** Import fixed assets from CSV (Sovereign, Asset Keeper Pro, or Fixed Assets CS). */
-export function cmdImportCsv(flags: FlagMap): string {
-  const store = openStore(flags);
-  const file = flagStr(flags, 'file');
-  const format = flagStr(flags, 'format', 'auto') as CsvImportFormat;
-  const count = store.importAssets(importAssetsFromCsv(readRegularFileSafe(resolve(file)), format));
-  return flags.has('json') ? toJson({ imported: count }) : `Imported ${count} fixed assets from ${file}`;
-}
-
-/** Export fixed assets to formula-safe Sovereign CSV. */
-export function cmdExportCsv(flags: FlagMap): string {
-  const store = openStore(flags);
-  const csv = exportAssetsToCsv(store.listAssets());
-  const out = flags.get('out');
-  if (out !== undefined) {
-    writeFileAtomic(resolve(out), csv);
-    return `Exported CSV to ${out}`;
-  }
-  return csv;
-}
-
-/** Start the local loopback Web UI server. */
-export async function cmdUi(flags: FlagMap): Promise<string> {
-  const dir = resolve(flagStr(flags, 'dir', process.cwd()));
-  const port = Number(flagStr(flags, 'port', '4562'));
-  const year = Number(flagStr(flags, 'year', String(new Date().getUTCFullYear())));
-  const server = await startFixedAssetsUiServer({ context: createStandaloneContext({ dataDir: dir, taxYear: year }), port });
-  return `Sovereign Fixed Assets UI running at ${server.url} (Data: ${dir}/fixed-assets)`;
-}

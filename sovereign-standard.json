@@ -15,16 +15,22 @@
       "src/reports/form-4562.ts",
       "src/reports/form-4797.ts",
       "src/reports/gl-sync.ts",
-      "src/reports/csv-migration.ts"
+      "src/reports/csv-migration.ts",
+      "src/reports/quickbooks-csv.ts"
     ],
     "cliFiles": [
       "src/cli/bin.ts",
       "src/cli/main.ts",
       "src/cli/commands.ts",
+      "src/cli/workspace-commands.ts",
       "src/cli/star-links.ts",
       "src/cli/update-notice.ts",
       "src/cli/check-update.ts",
-      "src/cli/feedback.ts"
+      "src/cli/feedback.ts",
+      "src/cli/ui-launch.ts"
     ]
+  },
+  "security": {
+    "allowChildProcess": ["src/cli/ui-launch.ts"]
   }
 }
