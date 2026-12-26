@@ -175,3 +175,15 @@ describe('Local Web UI Server', () => {
     }
   });
 });
+
+describe('CLI (sfa) help formatting', () => {
+  it('lists support-info with the sfa prefix and the same 2-space indent as the other commands', async () => {
+    const help = await captureCli(['--help']);
+    const lines = help.stdout.split('\n');
+    assert.ok(
+      lines.includes('  sfa support-info [--json] [--license-file <path> --public-key-file <path>]   Print zero-PII Support Info for support email'),
+      'support-info help line must be indented by 2 spaces and prefixed with sfa',
+    );
+    assert.ok(!lines.some((l) => l.startsWith('support-info')), 'support-info help line must not start at column 0');
+  });
+});
