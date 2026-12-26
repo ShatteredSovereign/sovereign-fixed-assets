@@ -4,6 +4,7 @@
  */
 import { FixedAssetError } from '../core/errors.ts';
 import { checkForUpdate } from './check-update.ts';
+import { isSupportInfoRequest, renderSupportInfoCommand, SUPPORT_INFO_HELP } from './support-info-cli.ts';
 import {
   cmdAdd,
   cmdDepreciate,
@@ -54,6 +55,7 @@ Usage:
   sfa check-update [--json]
   sfa update [--json]
   sfa feedback [--type bug|feature] [--title <text>] [--summary <text>] [--json]
+${SUPPORT_INFO_HELP.trim()}
   sfa --version | --help`;
 
 const SYNC_COMMANDS: ReadonlyMap<string, (flags: FlagMap) => string> = new Map([
@@ -84,14 +86,22 @@ function emitAgeHint(argv: readonly string[], facts: TerminalFacts, io: CliIo): 
   if (ageHint !== null) io.stderr(ageHint + '\n');
 }
 
+function isHelpRequest(cmd: string | undefined): boolean {
+  return cmd === undefined || cmd === '--help' || cmd === '-h';
+}
+
 /** Run the CLI with explicit argv and IO streams (returns exit code). */
 export async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
   const facts = io.terminal ?? processTerminalFacts(argv);
   emitAgeHint(argv, facts, io);
 
   const cmd = argv[0];
-  if (cmd === undefined || cmd === '--help' || cmd === '-h') {
+  if (cmd === undefined || isHelpRequest(cmd)) {
     io.stdout(HELP_TEXT + (showStarLinks(facts) ? STAR_LINKS_HELP : '') + '\n');
+    return 0;
+  }
+  if (isSupportInfoRequest(argv)) {
+    io.stdout(`${renderSupportInfoCommand(argv.slice(1), { taxPackVersion: '2026.1' })}\n`);
     return 0;
   }
   if (cmd === '--version' || cmd === '-v') {

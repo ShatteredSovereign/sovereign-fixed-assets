@@ -11,7 +11,7 @@ import type { Form4797Workpaper } from '../reports/form-4797.ts';
 import { escapeHtml } from './brand.ts';
 import { renderClientScript, THEME_BOOT_SCRIPT } from './client-script.ts';
 import { FIXED_ASSETS_EXTRA_CSS, PROJECTION_SCRIPT, renderBookVsTaxPanel, renderProjectionPanel } from './panels.ts';
-import { renderOverlays, renderTopbar, TUTORIAL_STORAGE_KEY } from './shell-chrome.ts';
+import { renderOverlays, renderTopbar, TUTORIAL_STORAGE_KEY, withSupportInfoPanel } from './shell-chrome.ts';
 import { renderStylesheet } from './styles.ts';
 
 export { escapeHtml };
@@ -35,7 +35,7 @@ export function renderDashboardHtml(data: DashboardRenderInput): string {
     : '<span class="pill pill-ok">Half-Year (HY) Convention</span>';
   const badge = context.activeCompanyName + ' · Tax Year ' + String(context.taxYear) + ' · ' + context.activeSeatRole;
 
-  return [
+  const html = [
     '<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width,initial-scale=1">',
     '<link rel="icon" href="/assets/crown.png">',
@@ -58,6 +58,7 @@ export function renderDashboardHtml(data: DashboardRenderInput): string {
     '<script>' + PROJECTION_SCRIPT + '</script>',
     '</body></html>',
   ].join('');
+  return withSupportInfoPanel(html, '2026.1');
 }
 
 function renderContextLine(data: DashboardRenderInput): string {
