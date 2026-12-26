@@ -123,7 +123,7 @@ function renderHome(url: URL, res: ServerResponse, adapter: Adapter): void {
     form4562: adapter.form4562(),
     form4797: adapter.form4797(),
   });
-  res.writeHead(HTTP_OK, { 'content-type': 'text/html; charset=utf-8' });
+  res.writeHead(HTTP_OK, { 'content-type': 'text/html; charset=utf-8', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' });
   res.end(html);
 }
 
@@ -204,7 +204,7 @@ function readBody(req: IncomingMessage): Promise<string> {
 
 function sendJson(res: ServerResponse, status: number, payload: unknown): void {
   const json = JSON.stringify(payload, (_k, v: unknown) => (typeof v === 'bigint' ? v.toString() : v), 2);
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' });
   res.end(json + '\n');
 }
 

@@ -16,7 +16,7 @@ Works **100% standalone** with any user-chosen local data folder — zero runtim
 - **Section 179, Bonus & §280F Listed Property**: Year-indexed §179 dollar limit, phase-out threshold, heavy-SUV cap, and taxable-income carryforward; configurable OBBBA / TCJA §168(k) Bonus Depreciation rates; §280F luxury auto caps, business-use percentage scaling, <=50% ADS fallback, and recapture flagging.
 - **Disposals, Recapture & §1031 Exchanges**: Full and partial disposals with IRC §1245 ordinary recapture, §1250 unrecaptured gain, §1231 gain/loss classification, and post-TCJA real-property §1031 like-kind exchange basis rollover.
 - **IRS Forms, GL Sync & Migration**: Line-by-line IRS **Form 4562** and **Form 4797** workpaper generators, 5-year depreciation projections, balanced double-entry GL journal-entry export (`sovereign.gl-batch.v1` with deterministic idempotency keys), and Asset Keeper Pro / Fixed Assets CS / Sovereign CSV migration importer & formula-safe exporter.
-- **Standalone CLI (`sfa`) + Local Web UI**: Loopback-only (`127.0.0.1`) dashboard with Obsidian/Deep-Purple/Gold/Emerald Sovereign theme, 4-pointed crown emblem, and RBAC seat-role enforcement.
+- **Standalone CLI (`sfa`) + Local Web UI**: Loopback-only (`127.0.0.1`) dashboard in the Sovereign Flagship Design System: Dark Obsidian by default with a Crisp Paper-Light toggle remembered in this browser, `tabular-nums`, the original 4-pointed Sovereign Crown emblem, Ctrl+K quick jump, MACRS / Section 179 / Bonus schedules, Book-vs-Tax comparison, Form 4562 summary, a replayable onboarding tutorial (Replay Tutorial in the header), and RBAC seat-role enforcement.
 
 ## Quick Start (Standalone)
 
