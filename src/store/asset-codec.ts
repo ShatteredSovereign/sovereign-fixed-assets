@@ -43,9 +43,20 @@ export interface SerializedAsset {
     readonly notes?: string;
   };
   readonly exchange1031SourceId?: string;
+  readonly lineageId?: string;
+  readonly priorAccumulatedCents?: string;
+  readonly clientId?: string;
+  readonly engagementId?: string;
 }
 
 function serializeOptionalMeta(a: AssetRecord): Partial<SerializedAsset> {
+  return {
+    ...serializeIdentityMeta(a),
+    ...serializeCarryMeta(a),
+  };
+}
+
+function serializeIdentityMeta(a: AssetRecord): Partial<SerializedAsset> {
   return {
     ...(a.description !== undefined ? { description: a.description } : {}),
     ...(a.adsRecoveryYears !== undefined ? { adsRecoveryYears: a.adsRecoveryYears } : {}),
@@ -53,6 +64,15 @@ function serializeOptionalMeta(a: AssetRecord): Partial<SerializedAsset> {
     ...(a.priorBusinessUseBps !== undefined ? { priorBusinessUseBps: a.priorBusinessUseBps.toString() } : {}),
     ...(a.exchange1031SourceId !== undefined ? { exchange1031SourceId: a.exchange1031SourceId } : {}),
     ...(a.acquisitionDate !== undefined ? { acquisitionDate: a.acquisitionDate } : {}),
+  };
+}
+
+function serializeCarryMeta(a: AssetRecord): Partial<SerializedAsset> {
+  return {
+    ...(a.lineageId !== undefined ? { lineageId: a.lineageId } : {}),
+    ...(a.priorAccumulatedCents !== undefined ? { priorAccumulatedCents: a.priorAccumulatedCents.toString() } : {}),
+    ...(a.clientId !== undefined ? { clientId: a.clientId } : {}),
+    ...(a.engagementId !== undefined ? { engagementId: a.engagementId } : {}),
   };
 }
 
@@ -111,12 +131,28 @@ export function serializeAsset(a: AssetRecord): SerializedAsset {
 
 function deserializeOptionalMeta(s: SerializedAsset): Partial<AssetRecord> {
   return {
+    ...deserializeIdentityMeta(s),
+    ...deserializeCarryMeta(s),
+  };
+}
+
+function deserializeIdentityMeta(s: SerializedAsset): Partial<AssetRecord> {
+  return {
     ...(s.description !== undefined ? { description: s.description } : {}),
     ...(s.adsRecoveryYears !== undefined ? { adsRecoveryYears: s.adsRecoveryYears } : {}),
     ...(s.conventionOverride !== undefined ? { conventionOverride: s.conventionOverride } : {}),
     ...(s.priorBusinessUseBps !== undefined ? { priorBusinessUseBps: BigInt(s.priorBusinessUseBps) } : {}),
     ...(s.exchange1031SourceId !== undefined ? { exchange1031SourceId: s.exchange1031SourceId } : {}),
     ...(s.acquisitionDate !== undefined ? { acquisitionDate: s.acquisitionDate } : {}),
+  };
+}
+
+function deserializeCarryMeta(s: SerializedAsset): Partial<AssetRecord> {
+  return {
+    ...(s.lineageId !== undefined ? { lineageId: s.lineageId } : {}),
+    ...(s.priorAccumulatedCents !== undefined ? { priorAccumulatedCents: BigInt(s.priorAccumulatedCents) } : {}),
+    ...(s.clientId !== undefined ? { clientId: s.clientId } : {}),
+    ...(s.engagementId !== undefined ? { engagementId: s.engagementId } : {}),
   };
 }
 

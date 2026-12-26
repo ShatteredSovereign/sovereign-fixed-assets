@@ -61,6 +61,7 @@ export function computeGaapYear(asset: AssetRecord, targetYear: number): AssetYe
     endingAdjustedBasisCents: clampNonNegative(asset.costCents - endingAccum),
     section280FCapApplied: false,
     section280FRecaptureFlag: false,
+    sec280fCapCents: 0n,
   };
 }
 

@@ -4,12 +4,13 @@
  * <=50% business-use ADS fallback & recapture flagging, and disposal-year convention proration.
  */
 import { monthOfDate, parseIsoDate, quarterOfDate } from '../core/dates.ts';
-import { clampNonNegative, minBig, mulBps, mulDivHalfUp, mulPpm } from '../core/money.ts';
+import { clampNonNegative, minBig, mulBps } from '../core/money.ts';
 import { getAmt150DbRates, getMacrsAdsRates } from '../tax-tables/macrs-ads.ts';
-import { disposalProrationFraction, getMacrsGdsPersonalRates, type PersonalPropertyClass } from '../tax-tables/macrs-gds.ts';
+import { getMacrsGdsPersonalRates, type PersonalPropertyClass } from '../tax-tables/macrs-gds.ts';
 import { getMacrsNonresidential39Rates, getMacrsResidential275Rates } from '../tax-tables/macrs-real.ts';
-import { getAnnualTaxLimitsForAsset, luxuryAutoCapForRecoveryYear, type AnnualTaxLimits, type TaxRegime } from '../tax-tables/statutory-limits.ts';
+import { getAnnualTaxLimitsForAsset, type AnnualTaxLimits, type TaxRegime } from '../tax-tables/statutory-limits.ts';
 import { assertSupportedMacrsClass } from './asset-validation.ts';
+import { accumulateTaxThroughYear } from './book-tax-accum.ts';
 import { isRealPropertyClass } from './mid-quarter.ts';
 import type { AssetRecord, AssetYearDepreciation, BookType, Convention, DepreciationMethod } from './types.ts';
 
@@ -47,97 +48,15 @@ export function computeTaxBookYear(input: TaxBookYearInput): AssetYearDepreciati
   const regularBasis = clampNonNegative(bizBasis - sec179 - bonus);
   const { method, rates } = selectRates(asset, book, convention, lowBizUse);
 
-  const acc = accumulateThroughYear({
+  const acc = accumulateTaxThroughYear({
     asset, placedYear: placed.year, targetYear, disposedYear, convention,
     bizBasis, regularBasis, sec179, bonus, rates, limits,
   });
   return buildTaxRow({
     input, placedYear: placed.year, method, bizBasis, sec179, bonus,
-    totalCurrent: acc.resultYearDepr, priorAccum: acc.priorAccum, capApplied: acc.capApplied,
+    totalCurrent: acc.resultYearDepr, priorAccum: acc.priorAccum,
+    capApplied: acc.capApplied, sec280fCapCents: acc.sec280fCapCents,
   });
-}
-
-interface AccumulateCtx {
-  readonly asset: AssetRecord;
-  readonly placedYear: number;
-  readonly targetYear: number;
-  readonly disposedYear: number | null;
-  readonly convention: Convention;
-  readonly bizBasis: bigint;
-  readonly regularBasis: bigint;
-  readonly sec179: bigint;
-  readonly bonus: bigint;
-  readonly rates: readonly bigint[];
-  readonly limits: AnnualTaxLimits;
-}
-
-function accumulateThroughYear(c: AccumulateCtx): {
-  readonly priorAccum: bigint;
-  readonly resultYearDepr: bigint;
-  readonly capApplied: boolean;
-} {
-  let priorAccum = 0n;
-  let resultYearDepr = 0n;
-  let capApplied = false;
-  for (let yr = c.placedYear; yr <= c.targetYear; yr += 1) {
-    const step = computeSingleTaxYearStep({ ...c, yr, recYr: yr - c.placedYear + 1, priorAccum });
-    if (yr === c.targetYear) {
-      resultYearDepr = step.total;
-      capApplied = step.capApplied;
-    } else {
-      priorAccum += step.total;
-    }
-  }
-  return { priorAccum, resultYearDepr, capApplied };
-}
-
-interface YearStepInput {
-  readonly asset: AssetRecord;
-  readonly yr: number;
-  readonly recYr: number;
-  readonly placedYear: number;
-  readonly disposedYear: number | null;
-  readonly convention: Convention;
-  readonly bizBasis: bigint;
-  readonly regularBasis: bigint;
-  readonly sec179: bigint;
-  readonly bonus: bigint;
-  readonly rates: readonly bigint[];
-  readonly priorAccum: bigint;
-  readonly limits: AnnualTaxLimits;
-}
-
-function computeSingleTaxYearStep(s: YearStepInput): { total: bigint; capApplied: boolean } {
-  const remainingBasis = clampNonNegative(s.bizBasis - s.priorAccum);
-  if (remainingBasis <= 0n) return { total: 0n, capApplied: false };
-
-  const ratePpm = s.rates[s.recYr - 1] ?? 0n;
-  let reg = mulPpm(s.regularBasis, ratePpm);
-  if (s.disposedYear === s.yr && s.yr > s.placedYear) {
-    reg = applyDisposalProration(s.asset, s.convention, reg);
-  }
-  const y1Special = s.recYr === 1 ? s.sec179 + s.bonus : 0n;
-  let total = minBig(y1Special + reg, remainingBasis);
-  let capApplied = false;
-
-  if (s.asset.listedProperty === 'passenger-auto') {
-    const cap100 = luxuryAutoCapForRecoveryYear(s.limits.luxuryAutoCaps, s.recYr, y1Special > 0n);
-    const bizCap = mulBps(cap100, s.asset.businessUseBps);
-    if (total > bizCap) {
-      total = bizCap;
-      capApplied = true;
-    }
-  }
-  return { total, capApplied };
-}
-
-function applyDisposalProration(asset: AssetRecord, convention: Convention, fullYearDepr: bigint): bigint {
-  if (asset.disposal === undefined) return fullYearDepr;
-  const period = convention === 'MM'
-    ? monthOfDate(asset.disposal.disposedDate)
-    : quarterOfDate(asset.disposal.disposedDate);
-  const [num, den] = disposalProrationFraction(convention, period);
-  return mulDivHalfUp(fullYearDepr, num, den);
 }
 
 function resolveYear1Sec179(input: TaxBookYearInput, bizBasis: bigint, lowBizUse: boolean): bigint {
@@ -216,6 +135,7 @@ interface TaxRowBuildInput {
   readonly totalCurrent: bigint;
   readonly priorAccum: bigint;
   readonly capApplied: boolean;
+  readonly sec280fCapCents: bigint;
 }
 
 function buildTaxRow(b: TaxRowBuildInput): AssetYearDepreciation {
@@ -253,5 +173,6 @@ function buildTaxRow(b: TaxRowBuildInput): AssetYearDepreciation {
     endingAdjustedBasisCents: clampNonNegative(b.bizBasis - endingAccum),
     section280FCapApplied: b.capApplied,
     section280FRecaptureFlag: recaptureFlag,
+    sec280fCapCents: b.sec280fCapCents,
   };
 }

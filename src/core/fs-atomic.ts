@@ -1,7 +1,7 @@
 /**
  * Hardened filesystem helpers: path-traversal containment (FM-008), cross-platform
  * symlink rejection (FM-031), atomic temp-file + fsync + rename (FM-006),
- * and prototype-pollution-safe JSON parsing (FM-014).
+ * prototype-pollution-safe JSON parsing (FM-014), and canonical JSON SHA-256 digests.
  */
 import { createHash, randomUUID } from 'node:crypto';
 import {
@@ -106,4 +106,42 @@ export function parseSafeJson(raw: string): unknown {
     const msg = err instanceof Error ? err.message : String(err);
     fail('STORAGE_CORRUPT', `Malformed JSON payload: ${msg}`);
   }
+}
+
+/** Convert a value into a canonical JSON-safe structure with sorted object keys. */
+export function toCanonicalValue(value: unknown): unknown {
+  if (typeof value === 'bigint') return value.toString();
+  if (value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map((item) => toCanonicalValue(item));
+  return canonicalObject(value as Record<string, unknown>);
+}
+
+/** Serialize a value to canonical JSON (no trailing newline). */
+export function canonicalJson(value: unknown): string {
+  return JSON.stringify(toCanonicalValue(value));
+}
+
+/** SHA-256 hex digest of the canonical JSON encoding of `value`. */
+export function canonicalSha256(value: unknown): string {
+  return sha256Hex(canonicalJson(value));
+}
+
+/** True when two values encode to the same canonical JSON. */
+export function canonicalEquals(left: unknown, right: unknown): boolean {
+  return canonicalJson(left) === canonicalJson(right);
+}
+
+/** Re-parse canonical JSON into a prototype-safe plain value. */
+export function parseCanonicalJson(value: unknown): unknown {
+  return parseSafeJson(canonicalJson(value));
+}
+
+function canonicalObject(obj: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  for (const key of Object.keys(obj).sort()) {
+    if (FORBIDDEN_KEYS.has(key)) fail('STORAGE_CORRUPT', `Forbidden JSON key detected: "${key}"`);
+    const item = obj[key];
+    if (item !== undefined) out[key] = toCanonicalValue(item);
+  }
+  return out;
 }

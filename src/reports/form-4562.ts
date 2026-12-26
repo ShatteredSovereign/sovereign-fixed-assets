@@ -7,6 +7,9 @@ import { runPortfolioDepreciation } from '../engine/portfolio.ts';
 import type { AssetRecord, AssetYearDepreciation, PropertyClass } from '../engine/types.ts';
 import { getAnnualTaxLimits, type TaxRegime } from '../tax-tables/statutory-limits.ts';
 import { buildForm4562PartI, type Form4562PartI } from './form-4562-part-i.ts';
+import { buildForm4562PartV, type Form4562ListedRow } from './form-4562-part-v.ts';
+
+export type { Form4562ListedRow };
 
 /** Form 4562 Part III Section B line entry (Lines 19a-19i). */
 export interface Form4562MacrsLine {
@@ -17,23 +20,12 @@ export interface Form4562MacrsLine {
   readonly depreciationCents: bigint;
 }
 
-/** Form 4562 Part V Listed Property row. */
-export interface Form4562ListedRow {
-  readonly assetId: string;
-  readonly assetName: string;
-  readonly placedInServiceDate: string;
-  readonly businessUseBps: bigint;
-  readonly costCents: bigint;
-  readonly basisForDeprCents: bigint;
-  readonly method: string;
-  readonly depreciationCents: bigint;
-  readonly sec179Cents: bigint;
-}
-
 /** Complete IRS Form 4562 line-by-line workpaper. */
 export interface Form4562Workpaper {
   readonly form: 'IRS Form 4562';
   readonly taxYear: number;
+  readonly clientId?: string;
+  readonly engagementId?: string;
   readonly midQuarterTriggered: boolean;
   readonly partI: Form4562PartI;
   readonly partII: {
@@ -48,18 +40,11 @@ export interface Form4562Workpaper {
     readonly line21ListedPropertyCents: bigint;
     readonly line22TotalDeductionCents: bigint;
   };
-  readonly partV: {
-    readonly listedAssets: readonly Form4562ListedRow[];
-    readonly line26TotalMoreThan50PctCents: bigint;
-    readonly line27Total50PctOrLessCents: bigint;
-    readonly line28TotalListedDepreciationCents: bigint;
-    readonly line29TotalListedSec179Cents: bigint;
-  };
+  readonly partV: ReturnType<typeof buildForm4562PartV>;
 }
 
 const RESIDENTIAL_CLASS = 27.5;
 const NONRESIDENTIAL_CLASS = 39;
-const HALF_USE_BPS = 5_000n;
 const GDS_LINE_BY_CLASS: ReadonlyMap<PropertyClass, string> = new Map([
   [3, '19a'],
   [5, '19b'],
@@ -79,6 +64,9 @@ export function generateForm4562(
     readonly regime?: TaxRegime;
     readonly taxableIncomeLimitCents?: bigint;
     readonly priorSec179CarryforwardCents?: bigint;
+    readonly clientId?: string;
+    readonly engagementId?: string;
+    readonly strictTy2025AcquisitionDate?: boolean;
   },
 ): Form4562Workpaper {
   const regime = options?.regime ?? 'obbba';
@@ -86,7 +74,7 @@ export function generateForm4562(
   const run = runPortfolioDepreciation(assets, buildForm4562RunOptions(taxYear, regime, options));
 
   const assetMap = new Map<string, AssetRecord>(assets.map((a) => [a.id, a]));
-  const partV = buildPartV(run.rows, assetMap);
+  const partV = buildForm4562PartV(run.rows, assetMap);
   const partIII = buildPartIII(run.rows, assetMap, taxYear);
   const nonListedBonus = sumNonListedBonus(run.rows, assetMap);
   const partI = buildForm4562PartI(assets, taxYear, limits, options);
@@ -96,6 +84,8 @@ export function generateForm4562(
   return {
     form: 'IRS Form 4562',
     taxYear,
+    ...(options?.clientId !== undefined ? { clientId: options.clientId } : {}),
+    ...(options?.engagementId !== undefined ? { engagementId: options.engagementId } : {}),
     midQuarterTriggered: run.midQuarterTest.midQuarterTriggered,
     partI,
     partII,
@@ -193,54 +183,41 @@ function accumulateGdsBucket(
   }
 }
 
-function buildPartV(
-  rows: readonly AssetYearDepreciation[],
-  assetMap: ReadonlyMap<string, AssetRecord>,
-): Form4562Workpaper['partV'] {
-  const listedAssets: Form4562ListedRow[] = [];
-  let moreThan50 = 0n;
-  let fiftyOrLess = 0n;
-  let listedSec179 = 0n;
-
-  for (const r of rows) {
-    const a = assetMap.get(r.assetId);
-    if (a === undefined || a.listedProperty === 'none') continue;
-    const deprExcl179 = r.bonusDepreciationCents + r.regularDepreciationCents;
-    listedAssets.push({
-      assetId: a.id,
-      assetName: a.name,
-      placedInServiceDate: a.placedInServiceDate,
-      businessUseBps: a.businessUseBps,
-      costCents: a.costCents,
-      basisForDeprCents: r.businessBasisCents,
-      method: r.method,
-      depreciationCents: deprExcl179,
-      sec179Cents: r.sec179AllowedCents,
-    });
-    if (a.businessUseBps > HALF_USE_BPS) moreThan50 += deprExcl179;
-    else fiftyOrLess += deprExcl179;
-    listedSec179 += r.sec179AllowedCents;
-  }
-
-  return {
-    listedAssets,
-    line26TotalMoreThan50PctCents: moreThan50,
-    line27Total50PctOrLessCents: fiftyOrLess,
-    line28TotalListedDepreciationCents: moreThan50 + fiftyOrLess,
-    line29TotalListedSec179Cents: listedSec179,
-  };
-}
-
 function buildForm4562RunOptions(
   taxYear: number,
   regime: TaxRegime,
-  options?: { readonly taxableIncomeLimitCents?: bigint; readonly priorSec179CarryforwardCents?: bigint },
+  options?: {
+    readonly taxableIncomeLimitCents?: bigint;
+    readonly priorSec179CarryforwardCents?: bigint;
+    readonly clientId?: string;
+    readonly engagementId?: string;
+    readonly strictTy2025AcquisitionDate?: boolean;
+  },
 ) {
   return {
     taxYear,
     book: 'federal-tax' as const,
     regime,
-    ...(options?.taxableIncomeLimitCents !== undefined ? { taxableIncomeLimitCents: options.taxableIncomeLimitCents } : {}),
-    ...(options?.priorSec179CarryforwardCents !== undefined ? { priorSec179CarryforwardCents: options.priorSec179CarryforwardCents } : {}),
+    ...copyRunOption(options, 'taxableIncomeLimitCents'),
+    ...copyRunOption(options, 'priorSec179CarryforwardCents'),
+    ...copyRunOption(options, 'clientId'),
+    ...copyRunOption(options, 'engagementId'),
+    ...copyRunOption(options, 'strictTy2025AcquisitionDate'),
   };
+}
+
+function copyRunOption<K extends 'taxableIncomeLimitCents' | 'priorSec179CarryforwardCents' | 'clientId' | 'engagementId' | 'strictTy2025AcquisitionDate'>(
+  options: {
+    readonly taxableIncomeLimitCents?: bigint;
+    readonly priorSec179CarryforwardCents?: bigint;
+    readonly clientId?: string;
+    readonly engagementId?: string;
+    readonly strictTy2025AcquisitionDate?: boolean;
+  } | undefined,
+  key: K,
+): Partial<Record<K, NonNullable<NonNullable<typeof options>[K]>>> {
+  if (options === undefined) return {};
+  const value = options[key];
+  if (value === undefined) return {};
+  return { [key]: value } as Partial<Record<K, NonNullable<NonNullable<typeof options>[K]>>>;
 }

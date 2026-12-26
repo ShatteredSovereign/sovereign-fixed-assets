@@ -17,7 +17,12 @@ export type FixedAssetErrorCode =
   | 'SYMLINK_REJECTED'
   | 'STORAGE_CORRUPT'
   | 'UNSUPPORTED_CSV'
-  | 'RBAC_DENIED';
+  | 'RBAC_DENIED'
+  | 'MISSING_TY2025_ACQUISITION_DATE'
+  | 'SOURCE_YEAR_NOT_FOUND'
+  | 'INVALID_ROLLOVER_YEAR'
+  | 'ARCHIVE_TAMPERED'
+  | 'CLIENT_BOOK_IMMUTABLE';
 
 /** Structured error thrown across the fixed-assets engine and store. */
 export class FixedAssetError extends Error {

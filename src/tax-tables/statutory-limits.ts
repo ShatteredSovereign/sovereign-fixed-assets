@@ -157,7 +157,9 @@ export function getAnnualTaxLimits(
  * 2. When `acquisitionDate` is present under OBBBA, that date controls TY2025:
  *    acquired on/before 2025-01-19 -> 40% TCJA bonus; acquired after 2025-01-19
  *    AND placed in service after 2025-01-19 -> 100% OBBBA bonus.
- * 3. When `acquisitionDate` is omitted, the portfolio-level `regime` applies.
+ * 3. When `acquisitionDate` is omitted in TY2025, default conservatively to
+ *    pre-Jan-19 TCJA 40% (`4000` bps). OBBBA 100% requires an explicit
+ *    `acquisitionDate` after 2025-01-19. Explicit `regime: 'tcja'` remains 40%.
  */
 export function resolveBonusRateBps(
   taxYear: number,
@@ -165,15 +167,27 @@ export function resolveBonusRateBps(
   acquisitionDate: string | undefined,
   placedInServiceDate: string,
 ): bigint {
-  if (regime === 'tcja' || acquisitionDate === undefined || taxYear !== OBBBA_SPLIT_TAX_YEAR) {
+  if (regime === 'tcja' || taxYear !== OBBBA_SPLIT_TAX_YEAR) {
     return getAnnualTaxLimits(taxYear, regime).bonusRateBps;
   }
+  if (acquisitionDate === undefined) return TCJA_2025_BONUS_BPS;
   parseIsoDate(acquisitionDate);
   parseIsoDate(placedInServiceDate);
   if (compareIsoDates(acquisitionDate, OBBBA_ACQUISITION_CUTOFF) <= 0) return TCJA_2025_BONUS_BPS;
   if (compareIsoDates(placedInServiceDate, OBBBA_ACQUISITION_CUTOFF) > 0) return OBBBA_BONUS_BPS;
   return TCJA_2025_BONUS_BPS;
 }
+
+/** True when TY2025 OBBBA bonus needs an explicit acquisitionDate. */
+export function isMissingTy2025AcquisitionDate(
+  taxYear: number,
+  acquisitionDate: string | undefined,
+): boolean {
+  return taxYear === OBBBA_SPLIT_TAX_YEAR && acquisitionDate === undefined;
+}
+
+/** Conservative TY2025 TCJA bonus rate used when acquisitionDate is omitted. */
+export const TY2025_CONSERVATIVE_BONUS_BPS = TCJA_2025_BONUS_BPS;
 
 /** Annual limits with the per-asset TY2025 acquisition-date bonus split applied. */
 export function getAnnualTaxLimitsForAsset(
