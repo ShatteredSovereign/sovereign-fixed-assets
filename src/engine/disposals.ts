@@ -74,6 +74,9 @@ function classifyGainRecapture(c: GainRecaptureCtx): DisposalCalculation {
   } else if (realizedGainLoss <= 0n) {
     sec1231 = realizedGainLoss;
   } else if (realProp) {
+    // CPA REVIEW ITEM: IRC §1250(b) post-1986 SL MACRS real property has $0 ordinary recapture.
+    // Unrecaptured §1250 gain is taxed under IRC §1(h)(1)(E) up to 25%. IRC §291 20% C-corp
+    // ordinary recharacterization is a documented CPA REVIEW ITEM and is not auto-applied.
     sec1250 = minBig(realizedGainLoss, allocatedAccum);
     sec1231 = realizedGainLoss - sec1250;
   } else {
@@ -81,23 +84,52 @@ function classifyGainRecapture(c: GainRecaptureCtx): DisposalCalculation {
     sec1231 = realizedGainLoss - sec1245;
   }
 
+  return buildDisposalCalculation({
+    asset, dispDate: disp.disposedDate, realProp, longTerm, allocatedCost, allocatedAccum,
+    adjustedBasis, netProceeds, realizedGainLoss, sec1245, sec1250, sec1231, ordinary,
+  });
+}
+
+interface DisposalBuildCtx {
+  readonly asset: AssetRecord;
+  readonly dispDate: string;
+  readonly realProp: boolean;
+  readonly longTerm: boolean;
+  readonly allocatedCost: bigint;
+  readonly allocatedAccum: bigint;
+  readonly adjustedBasis: bigint;
+  readonly netProceeds: bigint;
+  readonly realizedGainLoss: bigint;
+  readonly sec1245: bigint;
+  readonly sec1250: bigint;
+  readonly sec1231: bigint;
+  readonly ordinary: bigint;
+}
+
+function buildDisposalCalculation(c: DisposalBuildCtx): DisposalCalculation {
+  const disp = c.asset.disposal;
+  if (disp === undefined) fail('INVALID_INPUT', 'Missing disposal');
   return {
-    assetId: asset.id,
-    assetName: asset.name,
-    placedInServiceDate: asset.placedInServiceDate,
-    disposedDate: disp.disposedDate,
-    isRealProperty: realProp,
-    isLongTerm: longTerm,
+    assetId: c.asset.id,
+    assetName: c.asset.name,
+    placedInServiceDate: c.asset.placedInServiceDate,
+    disposedDate: c.dispDate,
+    isRealProperty: c.realProp,
+    isLongTerm: c.longTerm,
     disposedPortionBps: disp.disposedPortionBps,
-    allocatedCostCents: allocatedCost,
-    allocatedAccumulatedDeprCents: allocatedAccum,
-    adjustedBasisCents: adjustedBasis,
-    netProceedsCents: netProceeds,
-    realizedGainLossCents: realizedGainLoss,
-    section1245OrdinaryRecaptureCents: sec1245,
-    section1250UnrecapturedGainCents: sec1250,
-    section1231GainLossCents: sec1231,
-    ordinaryGainLossCents: ordinary,
+    allocatedCostCents: c.allocatedCost,
+    allocatedAccumulatedDeprCents: c.allocatedAccum,
+    adjustedBasisCents: c.adjustedBasis,
+    netProceedsCents: c.netProceeds,
+    realizedGainLossCents: c.realizedGainLoss,
+    section1245OrdinaryRecaptureCents: c.sec1245,
+    section1250UnrecapturedGainCents: c.sec1250,
+    unrecapturedSec1250GainCents: c.sec1250,
+    section1250OrdinaryRecaptureCents: 0n,
+    sec1250OrdinaryRecaptureCents: 0n,
+    section1231GainLossCents: c.sec1231,
+    sec1231GainCents: c.sec1231,
+    ordinaryGainLossCents: c.ordinary,
   };
 }
 

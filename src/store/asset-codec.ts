@@ -10,6 +10,7 @@ export interface SerializedAsset {
   readonly description?: string;
   readonly category: AssetRecord['category'];
   readonly placedInServiceDate: string;
+  readonly acquisitionDate?: string;
   readonly costCents: string;
   readonly propertyClass: AssetRecord['propertyClass'];
   readonly taxMethod: AssetRecord['taxMethod'];
@@ -51,6 +52,7 @@ function serializeOptionalMeta(a: AssetRecord): Partial<SerializedAsset> {
     ...(a.conventionOverride !== undefined ? { conventionOverride: a.conventionOverride } : {}),
     ...(a.priorBusinessUseBps !== undefined ? { priorBusinessUseBps: a.priorBusinessUseBps.toString() } : {}),
     ...(a.exchange1031SourceId !== undefined ? { exchange1031SourceId: a.exchange1031SourceId } : {}),
+    ...(a.acquisitionDate !== undefined ? { acquisitionDate: a.acquisitionDate } : {}),
   };
 }
 
@@ -114,6 +116,7 @@ function deserializeOptionalMeta(s: SerializedAsset): Partial<AssetRecord> {
     ...(s.conventionOverride !== undefined ? { conventionOverride: s.conventionOverride } : {}),
     ...(s.priorBusinessUseBps !== undefined ? { priorBusinessUseBps: BigInt(s.priorBusinessUseBps) } : {}),
     ...(s.exchange1031SourceId !== undefined ? { exchange1031SourceId: s.exchange1031SourceId } : {}),
+    ...(s.acquisitionDate !== undefined ? { acquisitionDate: s.acquisitionDate } : {}),
   };
 }
 

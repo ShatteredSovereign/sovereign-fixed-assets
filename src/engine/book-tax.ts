@@ -8,7 +8,7 @@ import { clampNonNegative, minBig, mulBps, mulDivHalfUp, mulPpm } from '../core/
 import { getAmt150DbRates, getMacrsAdsRates } from '../tax-tables/macrs-ads.ts';
 import { disposalProrationFraction, getMacrsGdsPersonalRates, type PersonalPropertyClass } from '../tax-tables/macrs-gds.ts';
 import { getMacrsNonresidential39Rates, getMacrsResidential275Rates } from '../tax-tables/macrs-real.ts';
-import { getAnnualTaxLimits, luxuryAutoCapForRecoveryYear, type AnnualTaxLimits, type TaxRegime } from '../tax-tables/statutory-limits.ts';
+import { getAnnualTaxLimitsForAsset, luxuryAutoCapForRecoveryYear, type AnnualTaxLimits, type TaxRegime } from '../tax-tables/statutory-limits.ts';
 import { assertSupportedMacrsClass } from './asset-validation.ts';
 import { isRealPropertyClass } from './mid-quarter.ts';
 import type { AssetRecord, AssetYearDepreciation, BookType, Convention, DepreciationMethod } from './types.ts';
@@ -39,7 +39,7 @@ export function computeTaxBookYear(input: TaxBookYearInput): AssetYearDepreciati
   const disposedYear = asset.disposal !== undefined ? parseIsoDate(asset.disposal.disposedDate).year : null;
   if (disposedYear !== null && targetYear > disposedYear) return null;
 
-  const limits = getAnnualTaxLimits(placed.year, regime);
+  const limits = getAnnualTaxLimitsForAsset(placed.year, regime, asset.acquisitionDate, asset.placedInServiceDate);
   const bizBasis = mulBps(asset.costCents, asset.businessUseBps);
   const lowBizUse = asset.listedProperty !== 'none' && asset.businessUseBps <= HALF_USE_BPS;
   const sec179 = resolveYear1Sec179(input, bizBasis, lowBizUse);

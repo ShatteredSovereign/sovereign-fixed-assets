@@ -72,5 +72,15 @@ describe('IRS Pub 946 MACRS Tables', () => {
     assert.equal(luxuryAutoCapForRecoveryYear(obbba2025.luxuryAutoCaps, 2, false), 1_960_000n);
     assert.equal(luxuryAutoCapForRecoveryYear(obbba2025.luxuryAutoCaps, 3, false), 1_180_000n);
     assert.equal(luxuryAutoCapForRecoveryYear(obbba2025.luxuryAutoCaps, 4, false), 706_000n);
+
+    const obbba2026 = getAnnualTaxLimits(2026, 'obbba');
+    assert.equal(obbba2026.sec179MaxCents, 256_000_000n);
+    assert.equal(obbba2026.sec179PhaseoutStartCents, 409_000_000n);
+    assert.equal(obbba2026.sec179SuvCapCents, 3_200_000n);
+    assert.equal(luxuryAutoCapForRecoveryYear(obbba2026.luxuryAutoCaps, 1, true), 2_030_000n);
+    assert.equal(luxuryAutoCapForRecoveryYear(obbba2026.luxuryAutoCaps, 1, false), 1_230_000n);
+    assert.equal(luxuryAutoCapForRecoveryYear(obbba2026.luxuryAutoCaps, 2, false), 1_980_000n);
+    assert.equal(luxuryAutoCapForRecoveryYear(obbba2026.luxuryAutoCaps, 3, false), 1_190_000n);
+    assert.equal(luxuryAutoCapForRecoveryYear(obbba2026.luxuryAutoCaps, 4, false), 716_000n);
   });
 });

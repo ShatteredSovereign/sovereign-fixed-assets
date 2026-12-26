@@ -84,6 +84,11 @@ export interface AssetRecord {
   readonly description?: string;
   readonly category: AssetCategory;
   readonly placedInServiceDate: string;
+  /**
+   * Optional ISO acquisition date (`YYYY-MM-DD`). When omitted, portfolio `regime` controls bonus.
+   * CPA REVIEW ITEM: P.L. 119-21 §70301 / IRS Notice 2026-11 TY2025 acquisition-date split.
+   */
+  readonly acquisitionDate?: string;
   readonly costCents: bigint;
   readonly propertyClass: PropertyClass;
   readonly taxMethod: 'macrs-gds' | 'macrs-ads';
@@ -186,6 +191,12 @@ export interface DisposalCalculation {
   readonly realizedGainLossCents: bigint;
   readonly section1245OrdinaryRecaptureCents: bigint;
   readonly section1250UnrecapturedGainCents: bigint;
+  /** Alias of `section1250UnrecapturedGainCents` for Spec D / Form 4797 unrecaptured §1250 gain. */
+  readonly unrecapturedSec1250GainCents: bigint;
+  /** Ordinary §1250 recapture. $0 for post-1986 straight-line MACRS real property (CPA REVIEW ITEM). */
+  readonly section1250OrdinaryRecaptureCents: bigint;
+  readonly sec1250OrdinaryRecaptureCents: bigint;
   readonly section1231GainLossCents: bigint;
+  readonly sec1231GainCents: bigint;
   readonly ordinaryGainLossCents: bigint;
 }
