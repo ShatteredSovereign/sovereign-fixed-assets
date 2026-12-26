@@ -10,22 +10,21 @@ import {
   cmdDepreciate,
   cmdDispose,
   cmdExchange1031,
-  cmdExportCsv,
   cmdForm4562,
   cmdForm4797,
   cmdGlExport,
-  cmdImportCsv,
   cmdInit,
   cmdList,
   cmdProject,
-  cmdUi,
   parseFlags,
   toJson,
   type FlagMap,
 } from './commands.ts';
+import { closeActiveUiServer, cmdExportCsv, cmdImportCsv, cmdUi } from './workspace-commands.ts';
 import { buildFeedbackDraft, formatFeedbackText } from './feedback.ts';
 import { assertKnownCliFlags } from './known-flags.ts';
 import { processTerminalFacts, showStarLinks, STAR_LINKS_HELP, type TerminalFacts } from './star-links.ts';
+import { holdUiUntilStop } from './ui-launch.ts';
 import { buildAgeHintLine, TOOL_RELEASE_DATE, TOOL_VERSION } from './update-notice.ts';
 
 /** Injectable CLI IO streams for deterministic testing. */
@@ -35,6 +34,9 @@ export interface CliIo {
   readonly terminal?: TerminalFacts;
   readonly isStderrTty?: boolean;
   readonly now?: Date;
+  readonly holdUi?: boolean;
+  readonly openUrl?: (url: string) => void | Promise<void>;
+  readonly holdUntilStop?: () => Promise<void>;
 }
 
 const HELP_TEXT = `sovereign-fixed-assets (sfa) ${TOOL_VERSION} — deterministic multi-book fixed-asset & MACRS depreciation engine.
@@ -50,9 +52,9 @@ Usage:
   sfa form-4562 --year <YYYY> [--dir <path>] [--json]
   sfa form-4797 --year <YYYY> [--dir <path>] [--json]
   sfa gl-export --year <YYYY> [--book gaap|federal-tax] [--dir <path>]
-  sfa import-csv --file <path> [--format auto|sovereign|asset-keeper|fixed-assets-cs] [--dir <path>] [--json]
+  sfa import-csv --file <path> [--format auto|sovereign|asset-keeper|fixed-assets-cs|quickbooks-csv] [--dir <path>] [--json]
   sfa export-csv [--out <path>] [--dir <path>]
-  sfa ui [--port 4562] [--year <YYYY>] [--dir <path>]
+  sfa ui [--host 127.0.0.1] [--port 4562] [--open] [--year <YYYY>] [--dir <path>]
   sfa check-update [--json]
   sfa update [--json]
   sfa feedback [--type bug|feature] [--title <text>] [--summary <text>] [--json]
@@ -148,7 +150,11 @@ async function executeCommand(
   if (cmd === 'check-update' || cmd === 'update') return await runUpdateCommand(flags, io);
   if (cmd === 'feedback') return runFeedbackCommand(flags, facts, io);
   if (cmd === 'ui') {
-    io.stdout((await cmdUi(flags)) + '\n');
+    io.stdout((await cmdUi(flags, io)) + '\n');
+    if (io.holdUi === true) {
+      await holdUiUntilStop(io);
+      await closeActiveUiServer();
+    }
     return 0;
   }
   const handler = SYNC_COMMANDS.get(cmd);

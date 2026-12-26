@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Shared workspace `entity-profile.json` (`sovereign.entity-profile.v1`) read/write with additive unknown-field preservation. Opening a workspace or running `sfa ui` auto-populates company name, entity type, fiscal year start, and state.
+- QuickBooks Desktop/Online Fixed Asset List CSV importer (`quickbooks-csv`) in CLI and `sfa ui` drag-drop upload, with MACRS category mapping, review warnings on ambiguous rows, accumulated-depreciation tie-out, and fail-closed malformed dates / negative costs.
+- Detached `sfa ui` launcher: `--host 127.0.0.1` (loopback-only), `--port`, `--open`, and no exit on stdin EOF when started without a TTY.
+
 ### Security
 
 - Fail-closed client isolation: `snapshotClientYear`, rollover, and the SHA-256 client-binder archive include only assets whose `clientId` exactly matches the requested client. Assets tagged to a different client are never copied or relabeled into another client's book. Untagged legacy assets are excluded unless `includeUntaggedLegacy` is explicitly set.

@@ -7,6 +7,8 @@ import { projectPortfolioDepreciation, runPortfolioDepreciation } from '../engin
 import type { AssetRecord, AssetYearDepreciation, PortfolioDepreciationResult } from '../engine/types.ts';
 import { escapeHtml } from './brand.ts';
 
+export { CSV_IMPORT_CSS, CSV_IMPORT_SCRIPT, renderImportCard } from './import-card.ts';
+
 const PROJECTION_YEARS = 6;
 
 function sumBig(values: readonly bigint[]): bigint {

@@ -9,9 +9,20 @@ import { fail } from '../core/errors.ts';
 import { BPS_ONE_HUNDRED, centsToDecimalString, parseMoneyToCents } from '../core/money.ts';
 import { SUPPORTED_MACRS_CLASSES } from '../engine/asset-validation.ts';
 import type { AssetCategory, AssetRecord, PropertyClass } from '../engine/types.ts';
+import {
+  importQuickBooksFixedAssetCsv,
+  type QuickBooksImportWarning,
+} from './quickbooks-csv.ts';
+import { isQuickBooksFixedAssetCsv } from './quickbooks-parse.ts';
 
 /** Supported CSV import dialects. */
-export type CsvImportFormat = 'auto' | 'sovereign' | 'asset-keeper' | 'fixed-assets-cs';
+export type CsvImportFormat = 'auto' | 'sovereign' | 'asset-keeper' | 'fixed-assets-cs' | 'quickbooks-csv';
+
+/** CSV import payload including review warnings (QuickBooks ambiguous rows). */
+export interface CsvImportDetailedResult {
+  readonly assets: readonly AssetRecord[];
+  readonly warnings: readonly QuickBooksImportWarning[];
+}
 
 const VALID_CLASSES = new Set<number>(SUPPORTED_MACRS_CLASSES);
 
@@ -40,11 +51,28 @@ interface ColumnMap {
   readonly bizUse: number;
 }
 
-/** Import fixed assets from CSV text (auto-detecting Sovereign, Asset Keeper Pro, or Fixed Assets CS). */
+/** Import fixed assets from CSV text (auto-detecting Sovereign, Asset Keeper Pro, Fixed Assets CS, or QuickBooks). */
 export function importAssetsFromCsv(
   csvText: string,
   format: CsvImportFormat = 'auto',
 ): readonly AssetRecord[] {
+  return importAssetsFromCsvDetailed(csvText, format).assets;
+}
+
+/** Import CSV assets and return review warnings for low-confidence QuickBooks rows. */
+export function importAssetsFromCsvDetailed(
+  csvText: string,
+  format: CsvImportFormat = 'auto',
+): CsvImportDetailedResult {
+  if (useQuickBooksImporter(csvText, format)) return importQuickBooksFixedAssetCsv(csvText);
+  return { assets: importLegacyCsv(csvText, format), warnings: [] };
+}
+
+function useQuickBooksImporter(csvText: string, format: CsvImportFormat): boolean {
+  return format === 'quickbooks-csv' || (format === 'auto' && looksLikeQuickBooks(csvText));
+}
+
+function importLegacyCsv(csvText: string, format: CsvImportFormat): readonly AssetRecord[] {
   const rows = parseCsv(csvText);
   if (rows.length < 2) {
     fail('UNSUPPORTED_CSV', 'CSV must include a header row and at least one asset row');
@@ -52,13 +80,20 @@ export function importAssetsFromCsv(
   const headerRow = rows[0] ?? [];
   const headers = headerRow.map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
   const cols = resolveColumnMap(headers, format);
-
   const imported: AssetRecord[] = [];
   for (let i = 1; i < rows.length; i += 1) {
-    const row = rows[i] ?? [];
-    imported.push(parseAssetRow(row, cols, i));
+    imported.push(parseAssetRow(rows[i] ?? [], cols, i));
   }
   return imported;
+}
+
+function looksLikeQuickBooks(csvText: string): boolean {
+  const rows = parseCsv(csvText);
+  for (const row of rows) {
+    const headers = row.map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
+    if (isQuickBooksFixedAssetCsv(headers)) return true;
+  }
+  return false;
 }
 
 /** Export fixed assets to formula-safe Sovereign CSV format. */

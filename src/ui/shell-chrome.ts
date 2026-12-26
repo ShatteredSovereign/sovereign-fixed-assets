@@ -23,6 +23,7 @@ const JUMP_TARGETS: readonly JumpTarget[] = [
   { id: 'book-vs-tax', label: 'Book vs Tax Depreciation', keywords: 'gaap book tax difference comparison' },
   { id: 'forms', label: 'Form 4562 / 4797 Summary', keywords: '4562 4797 recapture 1231' },
   { id: 'asset-register', label: 'Asset Register', keywords: 'add asset quick register' },
+  { id: 'csv-import', label: 'Import CSV', keywords: 'quickbooks csv import upload drop' },
 ];
 
 interface TutorialStep {

@@ -5,6 +5,7 @@
  */
 import { dirname, resolve } from 'node:path';
 import { FixedAssetsStore, type SeatRole } from '../store/asset-store.ts';
+import { readEntityProfile } from '../store/entity-profile.ts';
 import { projectPortfolioDepreciation, runPortfolioDepreciation } from '../engine/portfolio.ts';
 import type { BookType, PortfolioDepreciationResult } from '../engine/types.ts';
 import { generateForm4562, type Form4562Workpaper } from '../reports/form-4562.ts';
@@ -28,6 +29,9 @@ export interface SuiteContextState {
   readonly activeSeatName: string;
   readonly activeSeatRole: SeatRole;
   readonly updatedAt: string;
+  readonly entityType?: string;
+  readonly fiscalYearStart?: string;
+  readonly stateCode?: string;
 }
 
 /** Declarative module manifest matching sovereign.module.v1. */
@@ -118,29 +122,43 @@ export function createFixedAssetsModuleAdapter(
 ): FixedAssetsModuleAdapter {
   const baseDir = resolveFixedAssetsBaseDir(context, fallbackDir);
   const store = new FixedAssetsStore(baseDir);
+  const hydrated = hydrateFromProfile(context, baseDir);
 
   return {
     manifest: FIXED_ASSETS_MODULE_MANIFEST,
-    context,
+    context: hydrated,
     store,
     runDepreciation(book: BookType = 'federal-tax', regime: TaxRegime = 'obbba') {
       return runPortfolioDepreciation(store.listAssets(), {
-        taxYear: context.taxYear,
+        taxYear: hydrated.taxYear,
         book,
         regime,
       });
     },
     project(years = 5, book: BookType = 'federal-tax') {
-      return projectPortfolioDepreciation(store.listAssets(), context.taxYear, years, book);
+      return projectPortfolioDepreciation(store.listAssets(), hydrated.taxYear, years, book);
     },
     form4562(regime: TaxRegime = 'obbba') {
-      return generateForm4562(store.listAssets(), context.taxYear, { regime });
+      return generateForm4562(store.listAssets(), hydrated.taxYear, { regime });
     },
     form4797(regime: TaxRegime = 'obbba') {
-      return generateForm4797(store.listAssets(), context.taxYear, regime);
+      return generateForm4797(store.listAssets(), hydrated.taxYear, regime);
     },
     exportGlBatch(book: BookType = 'gaap', regime: TaxRegime = 'obbba') {
-      return buildGlSyncBatch(store.listAssets(), context.taxYear, book, regime);
+      return buildGlSyncBatch(store.listAssets(), hydrated.taxYear, book, regime);
     },
+  };
+}
+
+function hydrateFromProfile(context: SuiteContextState, baseDir: string): SuiteContextState {
+  const profile = readEntityProfile(baseDir);
+  if (profile === null) return context;
+  return {
+    ...context,
+    activeCompanyId: profile.companyId.length > 0 ? profile.companyId : context.activeCompanyId,
+    activeCompanyName: profile.legalName.length > 0 ? profile.legalName : context.activeCompanyName,
+    ...(profile.entityType.length > 0 ? { entityType: profile.entityType } : {}),
+    ...(profile.fiscalYearStart.length > 0 ? { fiscalYearStart: profile.fiscalYearStart } : {}),
+    ...(profile.state.length > 0 ? { stateCode: profile.state } : {}),
   };
 }
