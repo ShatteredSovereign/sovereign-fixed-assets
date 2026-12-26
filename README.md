@@ -70,6 +70,16 @@ npm run verify   # typecheck, eslint (0 warnings), data-guard, test:coverage (>=
 npm run stress   # 2,500-asset multi-book + 5-yr projection + Form 4562 + GL stress benchmark
 ```
 
+## Part of Infinite Systems
+
+This repository is the MIT source for Sovereign Fixed Assets, the desktop-first fixed assets and depreciation module from Infinite Systems. The desktop edition uses **BYOK AI**: you bring your own API key when you want assisted work. Depreciation, forms, and journal entries stay deterministic.
+
+- [Desktop product page](https://infinitesystems.org/products/fixed-assets)
+- [Live interactive browser sandbox](https://infinitesystems.org/demo/fixed-assets) (no signup required)
+- [Full CPA workflow sandbox](https://infinitesystems.org/demo/cpa-workflow)
+- [Scale x Module pricing](https://infinitesystems.org/pricing)
+- [Companion open-source packages](https://infinitesystems.org/open-source)
+
 ## License
 
 MIT. Copyright (c) Tyler Tolbert / Infinite Systems LLC.
