@@ -13,6 +13,7 @@ import type { SerializedRolloverLink } from './ledger-schema.ts';
 import {
   deserializeClientBook,
   deserializeForm4562Schedule,
+  filterAssetsForClient,
   serializeClientBook,
   serializeForm4562Schedule,
   type ClientAssetBook,
@@ -32,6 +33,8 @@ export interface SnapshotClientYearInput {
   readonly taxableIncomeLimitCents?: bigint;
   readonly priorSec179CarryforwardCents?: bigint;
   readonly role?: SeatRole;
+  /** When true, untagged legacy assets (`clientId` omitted) may enter this client's book. */
+  readonly includeUntaggedLegacy?: boolean;
 }
 
 /** Deterministic book id for a `(clientId, taxYear)` pair. */
@@ -80,7 +83,8 @@ export function listClientForm4562Schedules(
 export function snapshotClientYear(store: FixedAssetsStore, input: SnapshotClientYearInput): ClientAssetBook {
   const existing = getClientAssetBook(store, input.clientId, input.taxYear);
   if (existing !== null) return existing;
-  const yearAssets = assetsForTaxYear(store.listAssets(), input.taxYear);
+  const owned = filterAssetsForClient(store.listAssets(), input.clientId, input);
+  const yearAssets = assetsForTaxYear(owned, input.taxYear);
   const assets = yearAssets.map((a) => stampClient(a, input, yearAssets));
   const run = runPortfolioDepreciation(assets, runOptions(input));
   const form = generateForm4562(assets, input.taxYear, formOptions(input));

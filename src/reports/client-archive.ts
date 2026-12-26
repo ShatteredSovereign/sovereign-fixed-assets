@@ -5,6 +5,7 @@ import { canonicalSha256, toCanonicalValue } from '../core/fs-atomic.ts';
 import { fail } from '../core/errors.ts';
 import type { FixedAssetsStore } from '../store/asset-store.ts';
 import { listClientAssetBooks, listClientForm4562Schedules, listClientYears } from '../store/client-books.ts';
+import { filterAssetsForClient } from '../store/client-book-codec.ts';
 import type { SerializedRolloverLink } from '../store/ledger-schema.ts';
 
 export const CLIENT_ARCHIVE_SCHEMA = 'sovereign.fixed-assets.client-archive.v1' as const;
@@ -38,7 +39,10 @@ export interface ClientArchiveVerification {
 /** Export a deterministic, portable client-binder archive for `clientId`. */
 export function exportClientArchive(store: FixedAssetsStore, clientId: string): ClientArchiveManifest {
   const years = listClientYears(store, clientId);
-  const assetBooks = listClientAssetBooks(store, clientId).map((b) => toCanonicalValue(b));
+  const assetBooks = listClientAssetBooks(store, clientId).map((b) => toCanonicalValue({
+    ...b,
+    assets: filterAssetsForClient(b.assets, clientId),
+  }));
   const form4562Schedules = listClientForm4562Schedules(store, clientId).map((s) => toCanonicalValue(s));
   const rolloverLinks = store.loadLedger().rolloverLinks
     .filter((l) => l.clientId === clientId)

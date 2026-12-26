@@ -7,6 +7,34 @@ import type { AssetRecord } from '../engine/types.ts';
 import { deserializeAsset, serializeAsset } from './asset-codec.ts';
 import type { SerializedClientAssetBook, SerializedForm4562Schedule } from './ledger-schema.ts';
 
+/** Options controlling whether untagged legacy assets may enter a client book. */
+export interface ClientScopeOptions {
+  readonly includeUntaggedLegacy?: boolean;
+}
+
+/**
+ * True only when the asset belongs to `clientId`.
+ * A different `clientId` is never included. Untagged legacy assets require an explicit opt-in.
+ */
+export function assetBelongsToClient(
+  asset: AssetRecord,
+  clientId: string,
+  options: ClientScopeOptions = {},
+): boolean {
+  if (asset.clientId === clientId) return true;
+  if (asset.clientId !== undefined) return false;
+  return options.includeUntaggedLegacy === true;
+}
+
+/** Keep only assets that belong to `clientId` under fail-closed default scoping. */
+export function filterAssetsForClient(
+  assets: readonly AssetRecord[],
+  clientId: string,
+  options: ClientScopeOptions = {},
+): AssetRecord[] {
+  return assets.filter((asset) => assetBelongsToClient(asset, clientId, options));
+}
+
 /** Runtime year-scoped client asset book. */
 export interface ClientAssetBook {
   readonly bookId: string;

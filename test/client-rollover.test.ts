@@ -34,6 +34,7 @@ function makeAsset(overrides: Partial<AssetRecord> & Pick<AssetRecord, 'id'>): A
     listedProperty: 'none',
     businessUseBps: 10_000n,
     gaap: { method: 'sl', usefulLifeYears: 5, salvageValueCents: 0n },
+    clientId: 'c1',
     ...overrides,
   };
 }
@@ -77,13 +78,18 @@ describe('client YoY linking, rollover, migration, and archive', () => {
 
   it('lists client books and years deterministically and keeps Form 4562 client ids optional', () => {
     withStore((store) => {
-      store.addAsset(makeAsset({ id: 'A1' }));
+      store.addAsset(makeAsset({ id: 'A1', clientId: 'client-a' }));
+      store.addAsset(makeAsset({ id: 'B1', clientId: 'client-b' }));
       snapshotClientYear(store, { clientId: 'client-a', taxYear: 2026, engagementId: 'eng-1' });
       snapshotClientYear(store, { clientId: 'client-a', taxYear: 2025, engagementId: 'eng-1' });
       snapshotClientYear(store, { clientId: 'client-b', taxYear: 2025 });
       assert.deepEqual(listClientYears(store, 'client-a'), [2025, 2026]);
       assert.deepEqual(listClientAssetBooks(store, 'client-a').map((b) => b.taxYear), [2025, 2026]);
-      const form = generateForm4562(store.listAssets(), 2025, { clientId: 'client-a', engagementId: 'eng-1' });
+      const form = generateForm4562(
+        store.listAssets().filter((a) => a.clientId === 'client-a'),
+        2025,
+        { clientId: 'client-a', engagementId: 'eng-1' },
+      );
       assert.equal(form.clientId, 'client-a');
       assert.equal(form.engagementId, 'eng-1');
       const bare = generateForm4562(store.listAssets(), 2025);
