@@ -4,7 +4,7 @@
  */
 import { FixedAssetError } from '../core/errors.ts';
 import { checkForUpdate } from './check-update.ts';
-import { isSupportInfoRequest, renderSupportInfoCommand, SUPPORT_INFO_HELP } from './support-info-cli.ts';
+import { BILLING_HELP, SUPPORT_INFO_HELP, trySupportOrBillingCommand } from './support-info-cli.ts';
 import {
   cmdAdd,
   cmdDepreciate,
@@ -56,6 +56,7 @@ Usage:
   sfa update [--json]
   sfa feedback [--type bug|feature] [--title <text>] [--summary <text>] [--json]
 ${SUPPORT_INFO_HELP.trim()}
+  ${BILLING_HELP.trim()}
   sfa --version | --help`;
 
 const SYNC_COMMANDS: ReadonlyMap<string, (flags: FlagMap) => string> = new Map([
@@ -100,8 +101,9 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     io.stdout(HELP_TEXT + (showStarLinks(facts) ? STAR_LINKS_HELP : '') + '\n');
     return 0;
   }
-  if (isSupportInfoRequest(argv)) {
-    io.stdout(`${renderSupportInfoCommand(argv.slice(1), { taxPackVersion: '2026.1' })}\n`);
+  const metaOut = trySupportOrBillingCommand(argv, { appSlug: 'fixed-assets', taxPackVersion: '2026.1' });
+  if (metaOut !== null) {
+    io.stdout(`${metaOut}\n`);
     return 0;
   }
   if (cmd === '--version' || cmd === '-v') {
