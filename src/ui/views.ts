@@ -12,6 +12,7 @@ import { escapeHtml } from './brand.ts';
 import { renderClientScript, THEME_BOOT_SCRIPT } from './client-script.ts';
 import { FIXED_ASSETS_EXTRA_CSS, PROJECTION_SCRIPT, renderBookVsTaxPanel, renderProjectionPanel } from './panels.ts';
 import { renderOverlays, renderTopbar, TUTORIAL_STORAGE_KEY, withSupportInfoPanel } from './shell-chrome.ts';
+import { injectBillingPanel } from './billing-panel.ts';
 import { renderStylesheet } from './styles.ts';
 
 export { escapeHtml };
@@ -58,7 +59,7 @@ export function renderDashboardHtml(data: DashboardRenderInput): string {
     '<script>' + PROJECTION_SCRIPT + '</script>',
     '</body></html>',
   ].join('');
-  return withSupportInfoPanel(html, '2026.1');
+  return injectBillingPanel(withSupportInfoPanel(html, '2026.1'), 'fixed-assets');
 }
 
 function renderContextLine(data: DashboardRenderInput): string {

@@ -5,6 +5,7 @@
 import { FixedAssetError } from '../core/errors.ts';
 import { checkForUpdate } from './check-update.ts';
 import { isSupportInfoRequest, renderSupportInfoCommand, SUPPORT_INFO_HELP } from './support-info-cli.ts';
+import { BILLING_HELP, isBillingRequest, renderBillingCommand } from './billing-cli.ts';
 import {
   cmdAdd,
   cmdDepreciate,
@@ -56,6 +57,7 @@ Usage:
   sfa update [--json]
   sfa feedback [--type bug|feature] [--title <text>] [--summary <text>] [--json]
 ${SUPPORT_INFO_HELP.trim()}
+  ${BILLING_HELP.trim()}
   sfa --version | --help`;
 
 const SYNC_COMMANDS: ReadonlyMap<string, (flags: FlagMap) => string> = new Map([
@@ -86,6 +88,22 @@ function emitAgeHint(argv: readonly string[], facts: TerminalFacts, io: CliIo): 
   if (ageHint !== null) io.stderr(ageHint + '\n');
 }
 
+function handleMetaRequest(argv: readonly string[], io: CliIo): number | null {
+  if (isSupportInfoRequest(argv)) {
+    io.stdout(`${renderSupportInfoCommand(argv.slice(1), { taxPackVersion: '2026.1' })}\n`);
+    return 0;
+  }
+  if (isBillingRequest(argv)) {
+    io.stdout(`${renderBillingCommand(argv.slice(1), { appSlug: 'fixed-assets', taxPackVersion: '2026.1' })}\n`);
+    return 0;
+  }
+  if (argv[0] === '--version' || argv[0] === '-v') {
+    io.stdout(`sovereign-fixed-assets ${TOOL_VERSION}\n`);
+    return 0;
+  }
+  return null;
+}
+
 function isHelpRequest(cmd: string | undefined): boolean {
   return cmd === undefined || cmd === '--help' || cmd === '-h';
 }
@@ -100,14 +118,8 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     io.stdout(HELP_TEXT + (showStarLinks(facts) ? STAR_LINKS_HELP : '') + '\n');
     return 0;
   }
-  if (isSupportInfoRequest(argv)) {
-    io.stdout(`${renderSupportInfoCommand(argv.slice(1), { taxPackVersion: '2026.1' })}\n`);
-    return 0;
-  }
-  if (cmd === '--version' || cmd === '-v') {
-    io.stdout(`sovereign-fixed-assets ${TOOL_VERSION}\n`);
-    return 0;
-  }
+  const meta = handleMetaRequest(argv, io);
+  if (meta !== null) return meta;
   return dispatchCommand(cmd, parseFlags(argv.slice(1)), facts, io);
 }
 
