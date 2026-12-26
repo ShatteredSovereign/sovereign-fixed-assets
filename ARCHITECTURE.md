@@ -1,0 +1,10 @@
+# Architecture
+
+`sovereign-fixed-assets` is structured as deep, zero-dependency modules with strict unidirectional layering:
+
+- `src/core/` — Exact `bigint` integer-cent money math (`money.ts`), strict calendar dates (`dates.ts`), RFC-4180 formula-safe CSV (`csv.ts`), and atomic/symlink-safe storage primitives (`fs-atomic.ts`).
+- `src/tax-tables/` — Deterministic IRS Pub 946 percentage tables in exact parts-per-million (`macrs-gds.ts`, `macrs-real.ts`, `macrs-ads.ts`) and year-indexed statutory limits (`statutory-limits.ts`).
+- `src/engine/` — Automatic 40% Mid-Quarter test (`mid-quarter.ts`), GAAP book engine (`book-gaap.ts`), Federal/AMT/State tax book engine (`book-tax.ts`), portfolio runner & §179 allocator (`portfolio.ts`), and disposals/recapture/§1031 (`disposals.ts`).
+- `src/reports/` — IRS Form 4562 (`form-4562.ts`), IRS Form 4797 (`form-4797.ts`), balanced GL batch exporter (`gl-sync.ts`), and Asset Keeper Pro / Fixed Assets CS CSV importer (`csv-migration.ts`).
+- `src/store/` & `src/module/` — Non-destructive checksummed JSON ledger (`asset-store.ts`) and `sovereign.module.v1` contract adapter (`contract.ts`).
+- `src/cli/` & `src/ui/` — Standalone `sfa` CLI and loopback-only (`127.0.0.1`) local Web UI.

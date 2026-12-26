@@ -1,0 +1,82 @@
+{
+  "name": "sovereign-fixed-assets",
+  "version": "0.1.0",
+  "description": "Deterministic multi-book fixed-asset and IRS MACRS depreciation engine (Form 4562, Form 4797, Sec. 179, Bonus, §1031) — standalone CLI & local Web UI or bolted into sovereign-accounting. Built with Grok Build.",
+  "license": "MIT",
+  "author": "Tyler Tolbert <Tolbert.Tyler@outlook.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ShatteredSovereign/sovereign-fixed-assets.git"
+  },
+  "homepage": "https://github.com/ShatteredSovereign/sovereign-fixed-assets#readme",
+  "bugs": {
+    "url": "https://github.com/ShatteredSovereign/sovereign-fixed-assets/issues"
+  },
+  "keywords": [
+    "fixed-assets",
+    "depreciation",
+    "macrs",
+    "irs-pub-946",
+    "form-4562",
+    "form-4797",
+    "section-179",
+    "bonus-depreciation",
+    "1031-exchange",
+    "accounting",
+    "cpa",
+    "gaap",
+    "amt",
+    "zero-telemetry",
+    "sovereign",
+    "grok build",
+    "cursor"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "bin": {
+    "sfa": "./dist/cli/bin.js",
+    "sovereign-fixed-assets": "./dist/cli/bin.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./module": {
+      "types": "./dist/module/contract.d.ts",
+      "import": "./dist/module/contract.js"
+    }
+  },
+  "files": [
+    "dist",
+    "media/icon.png",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint --max-warnings 0 .",
+    "test": "node --test --test-reporter=spec \"test/**/*.test.ts\"",
+    "test:coverage": "node -e \"require('fs').mkdirSync('coverage',{recursive:true})\" && node --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=90 --test-coverage-branches=90 --test-coverage-functions=90 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"test/**/*.test.ts\" && node scripts/lcov-to-summary.mjs",
+    "build": "node scripts/clean.mjs && tsc -p tsconfig.build.json",
+    "data-guard": "node scripts/data-guard.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "stress": "node scripts/stress.mjs",
+    "verify": "npm run typecheck && npm run lint && npm run data-guard && npm run test:coverage && npm run build && npm run smoke",
+    "prepack": "npm run build",
+    "benchmark": "node scripts/benchmark.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.5",
+    "eslint": "^10.17.0",
+    "fast-check": "^4.11.0",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.75.0"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "quality": {
+    "coreModules": [
+      "src/core/money.ts",
+      "src/core/dates.ts",
+      "src/core/csv.ts",
+      "src/tax-tables/macrs-gds.ts",
+      "src/tax-tables/macrs-real.ts",
+      "src/tax-tables/macrs-ads.ts",
+      "src/engine/mid-quarter.ts",
+      "src/engine/book-gaap.ts",
+      "src/engine/book-tax.ts",
+      "src/engine/portfolio.ts",
+      "src/engine/disposals.ts",
+      "src/reports/form-4562.ts",
+      "src/reports/form-4797.ts",
+      "src/reports/gl-sync.ts",
+      "src/reports/csv-migration.ts"
+    ],
+    "cliFiles": [
+      "src/cli/bin.ts",
+      "src/cli/main.ts",
+      "src/cli/commands.ts",
+      "src/cli/star-links.ts",
+      "src/cli/update-notice.ts",
+      "src/cli/check-update.ts",
+      "src/cli/feedback.ts"
+    ]
+  }
+}

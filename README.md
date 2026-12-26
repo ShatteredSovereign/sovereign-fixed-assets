@@ -1,0 +1,75 @@
+<p align="center">
+  <img src="./media/icon.png" alt="Sovereign Crown" width="84" />
+</p>
+
+# sovereign-fixed-assets
+
+Deterministic, zero-dependency, zero-telemetry **multi-book fixed-asset and IRS MACRS depreciation engine** (CLI `sfa`, local Web UI, TypeScript library, and `sovereign.module.v1` bolt-in module for `sovereign-accounting`). Built with Grok Build.
+
+Works **100% standalone** with any user-chosen local data folder — zero runtime dependency on `sovereign-accounting` — and bolts seamlessly into `sovereign-accounting` via the `sovereign.module.v1` contract (`sovereign.fixed-assets.v1`).
+
+## Capabilities
+
+- **Multi-Book Parallel Engine**: Federal Tax (MACRS GDS & ADS), GAAP Book (Straight-Line, Double-Declining Balance with automatic SL switch, Units of Production), AMT (150% DB), and State books (with per-state bonus & Section 179 decoupling).
+- **Exact IRS Pub 946 Percentage Tables**: Deterministic integer-cent (`bigint`) arithmetic with parts-per-million rate tables for 3-, 5-, 7-, 10-, 15-, and 20-year personal property (Table A-1 HY and Tables A-2–A-5 MQ Q1–Q4) plus 27.5-year residential (Table A-6) and 39-year nonresidential real property (Table A-7a).
+- **Automatic 40% Mid-Quarter Test**: Evaluates Q4 personal property additions (excluding real property and §179 expensed amounts per Reg. §1.168(d)-1(b)(4)) automatically per tax year.
+- **Section 179, Bonus & §280F Listed Property**: Year-indexed §179 dollar limit, phase-out threshold, heavy-SUV cap, and taxable-income carryforward; configurable OBBBA / TCJA §168(k) Bonus Depreciation rates; §280F luxury auto caps, business-use percentage scaling, <=50% ADS fallback, and recapture flagging.
+- **Disposals, Recapture & §1031 Exchanges**: Full and partial disposals with IRC §1245 ordinary recapture, §1250 unrecaptured gain, §1231 gain/loss classification, and post-TCJA real-property §1031 like-kind exchange basis rollover.
+- **IRS Forms, GL Sync & Migration**: Line-by-line IRS **Form 4562** and **Form 4797** workpaper generators, 5-year depreciation projections, balanced double-entry GL journal-entry export (`sovereign.gl-batch.v1` with deterministic idempotency keys), and Asset Keeper Pro / Fixed Assets CS / Sovereign CSV migration importer & formula-safe exporter.
+- **Standalone CLI (`sfa`) + Local Web UI**: Loopback-only (`127.0.0.1`) dashboard with Obsidian/Deep-Purple/Gold/Emerald Sovereign theme, 4-pointed crown emblem, and RBAC seat-role enforcement.
+
+## Quick Start (Standalone)
+
+```bash
+npm install -g sovereign-fixed-assets
+
+# Initialize a ledger in any user-chosen folder
+sfa init --dir ./my-assets
+
+# Add an asset
+sfa add --dir ./my-assets --id FA-001 --name "CNC Mill" --date 2025-03-15 --cost 85000 --class 7 --sec179 25000
+
+# Run Federal Tax or GAAP depreciation & 5-year projection
+sfa depreciate --dir ./my-assets --year 2025 --book federal-tax
+sfa project --dir ./my-assets --start 2025 --years 5
+
+# Generate IRS Form 4562, Form 4797, or balanced GL journal entries
+sfa form-4562 --dir ./my-assets --year 2025 --json
+sfa gl-export --dir ./my-assets --year 2025 --book gaap
+
+# Launch the local Web UI (127.0.0.1 only)
+sfa ui --dir ./my-assets --port 4562
+```
+
+## Bolt-In Module Contract (`sovereign.module.v1`)
+
+```ts
+import {
+  FIXED_ASSETS_MODULE_MANIFEST,
+  createFixedAssetsModuleAdapter,
+  createStandaloneContext,
+} from 'sovereign-fixed-assets/module';
+
+const ctx = createStandaloneContext({ dataDir: './client-books', taxYear: 2025 });
+const mod = createFixedAssetsModuleAdapter(ctx);
+const form4562 = mod.form4562();
+```
+
+Data is stored non-destructively under `<dataDir>/fixed-assets/assets.json` with an accompanying `checksum.sha256` manifest. Toggling the module off in `sovereign-accounting` never deletes data.
+
+## Known Limits & Honesty
+
+- **Not tax or legal advice**: Outputs are deterministic workpapers verified against IRS Pub 946, Form 4562, and Form 4797 instructions; a qualified CPA or taxpayer must review every figure before filing.
+- **Short tax years & specialized elections**: Short-year proration (< 12 months), §168(i) general asset accounts, and Indian reservation property accelerated recovery periods are not yet implemented.
+- **Zero telemetry**: No network calls ever occur unless you explicitly run `sfa check-update`.
+
+## Verification
+
+```bash
+npm run verify   # typecheck, eslint (0 warnings), data-guard, test:coverage (>=90% branch), build, smoke
+npm run stress   # 2,500-asset multi-book + 5-yr projection + Form 4562 + GL stress benchmark
+```
+
+## License
+
+MIT — © Tyler Tolbert / Infinite Systems LLC.

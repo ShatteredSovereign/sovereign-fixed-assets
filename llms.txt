@@ -1,0 +1,12 @@
+# sovereign-fixed-assets
+
+> Deterministic multi-book fixed-asset and IRS MACRS depreciation engine (standalone CLI/Web UI + sovereign.module.v1 bolt-in for sovereign-accounting).
+
+## Key Exports
+- `FIXED_ASSETS_MODULE_MANIFEST` (`sovereign.module.v1` / `sovereign.fixed-assets.v1`)
+- `createStandaloneContext`, `createFixedAssetsModuleAdapter`, `FixedAssetsStore`
+- `runPortfolioDepreciation`, `projectPortfolioDepreciation`, `evaluateMidQuarterTest`
+- `calculateDisposal`, `computeExchange1031`
+- `generateForm4562`, `generateForm4797`, `buildGlSyncBatch`
+- `importAssetsFromCsv`, `exportAssetsToCsv`
+- `startFixedAssetsUiServer`, `runCli`
