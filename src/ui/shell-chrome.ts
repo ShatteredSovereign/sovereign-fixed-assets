@@ -86,4 +86,4 @@ export function renderOverlays(): string {
   return renderPalette() + renderTutorial();
 }
 
-export { withSupportInfoPanel } from './support-info-panel.ts';
+export { injectBillingPanel, withSupportInfoPanel } from './support-info-panel.ts';
