@@ -55,7 +55,7 @@ Usage:
   sfa check-update [--json]
   sfa update [--json]
   sfa feedback [--type bug|feature] [--title <text>] [--summary <text>] [--json]
-${SUPPORT_INFO_HELP.trim()}
+  sfa ${SUPPORT_INFO_HELP.trim()}
   ${BILLING_HELP.trim()}
   sfa --version | --help`;
 
