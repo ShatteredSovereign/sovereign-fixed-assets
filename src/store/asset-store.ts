@@ -179,6 +179,7 @@ function validateAssetInput(asset: AssetRecord): void {
     fail('INVALID_INPUT', 'Asset id and name are required');
   }
   parseIsoDate(asset.placedInServiceDate);
+  if (asset.acquisitionDate !== undefined) parseIsoDate(asset.acquisitionDate);
   assertSupportedMacrsClass(asset.propertyClass, asset.id);
   assertNonNegativeCents(asset.costCents, 'cost');
   assertNonNegativeCents(asset.sec179RequestedCents, 'sec179Requested');

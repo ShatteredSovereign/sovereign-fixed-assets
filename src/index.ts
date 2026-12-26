@@ -43,7 +43,9 @@ export { getMacrsNonresidential39Rates, getMacrsResidential275Rates } from './ta
 export { getAmt150DbRates, getMacrsAdsRates } from './tax-tables/macrs-ads.ts';
 export {
   getAnnualTaxLimits,
+  getAnnualTaxLimitsForAsset,
   luxuryAutoCapForRecoveryYear,
+  resolveBonusRateBps,
   type AnnualTaxLimits,
   type LuxuryAutoCaps,
   type TaxRegime,
@@ -69,7 +71,12 @@ export type {
 export { evaluateMidQuarterTest, isRealPropertyClass, resolveEffectiveConvention } from './engine/mid-quarter.ts';
 export { computeGaapYear } from './engine/book-gaap.ts';
 export { computeTaxBookYear, type TaxBookYearInput } from './engine/book-tax.ts';
-export { projectPortfolioDepreciation, runPortfolioDepreciation } from './engine/portfolio.ts';
+export {
+  projectPortfolioDepreciation,
+  runPortfolioDepreciation,
+  sumSec179ElectedCostCents,
+  sumSec179EligibleCostCents,
+} from './engine/portfolio.ts';
 export { calculateDisposal, computeExchange1031, type Exchange1031Input } from './engine/disposals.ts';
 export {
   generateForm4562,
@@ -77,6 +84,7 @@ export {
   type Form4562MacrsLine,
   type Form4562Workpaper,
 } from './reports/form-4562.ts';
+export { buildForm4562PartI, type Form4562PartI, type Form4562PartIOptions } from './reports/form-4562-part-i.ts';
 export { generateForm4797, type Form4797Workpaper } from './reports/form-4797.ts';
 export {
   buildGlSyncBatch,

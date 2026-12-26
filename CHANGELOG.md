@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Spec D statutory fixes (CPA REVIEW ITEM before taxpayer filing): exact Mid-Quarter `> 40%` BigInt test; per-asset TY2025 `acquisitionDate` 40%/100% bonus split (P.L. 119-21 §70301 / Notice 2026-11); TY2026 §280F caps per Rev. Proc. 2026-15; Form 4562 Part I Lines 2/8/9/11/12 faithful to the IRS form; post-1986 straight-line real property reports `$0` ordinary §1250 recapture and unrecaptured §1250 gain.
 - Fail closed on unsupported MACRS classes at `sfa add` and `FixedAssetsStore.addAsset` / `importAssets`. Supported classes are 3, 5, 7, 10, 15, 20, 27.5, and 39. Depreciation, Form 4562, and projections now raise a domain error for a corrupted stored class instead of a TypeError.
 - Reject a disposal date that precedes the asset placed-in-service date at `sfa dispose` and `FixedAssetsStore.recordDisposal`, leaving the ledger unchanged.
 - Reject unknown CLI flags with a non-zero exit and a clear error instead of ignoring them.

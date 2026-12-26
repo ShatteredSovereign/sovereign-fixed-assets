@@ -85,6 +85,7 @@ export function cmdAdd(flags: FlagMap): string {
     name: flagStr(flags, 'name'),
     category: flagStr(flags, 'category', 'machinery-equipment') as AssetCategory,
     placedInServiceDate: flagStr(flags, 'date'),
+    ...(flags.has('acquisition-date') ? { acquisitionDate: flagStr(flags, 'acquisition-date') } : {}),
     costCents: parseMoneyToCents(flagStr(flags, 'cost', '0')),
     propertyClass: cls,
     taxMethod: flagStr(flags, 'method') === 'macrs-ads' ? 'macrs-ads' : 'macrs-gds',

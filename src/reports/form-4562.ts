@@ -6,6 +6,7 @@ import { parseIsoDate } from '../core/dates.ts';
 import { runPortfolioDepreciation } from '../engine/portfolio.ts';
 import type { AssetRecord, AssetYearDepreciation, PropertyClass } from '../engine/types.ts';
 import { getAnnualTaxLimits, type TaxRegime } from '../tax-tables/statutory-limits.ts';
+import { buildForm4562PartI, type Form4562PartI } from './form-4562-part-i.ts';
 
 /** Form 4562 Part III Section B line entry (Lines 19a-19i). */
 export interface Form4562MacrsLine {
@@ -34,17 +35,7 @@ export interface Form4562Workpaper {
   readonly form: 'IRS Form 4562';
   readonly taxYear: number;
   readonly midQuarterTriggered: boolean;
-  readonly partI: {
-    readonly line1MaxAmountCents: bigint;
-    readonly line2TotalCostSec179Cents: bigint;
-    readonly line3ThresholdCostCents: bigint;
-    readonly line4ReductionCents: bigint;
-    readonly line5DollarLimitationCents: bigint;
-    readonly line8TotalElectedCents: bigint;
-    readonly line10CarryoverFromPriorYearCents: bigint;
-    readonly line12Sec179ExpenseDeductionCents: bigint;
-    readonly line13CarryoverToNextYearCents: bigint;
-  };
+  readonly partI: Form4562PartI;
   readonly partII: {
     readonly line14SpecialAllowanceBonusCents: bigint;
   };
@@ -98,41 +89,39 @@ export function generateForm4562(
   const partV = buildPartV(run.rows, assetMap);
   const partIII = buildPartIII(run.rows, assetMap, taxYear);
   const nonListedBonus = sumNonListedBonus(run.rows, assetMap);
-  const totalSec179Cost = sumCurrentYear179Cost(assets, taxYear);
+  const partI = buildForm4562PartI(assets, taxYear, limits, options);
+  const partII = { line14SpecialAllowanceBonusCents: nonListedBonus };
+  const line21 = partV.line28TotalListedDepreciationCents;
 
   return {
     form: 'IRS Form 4562',
     taxYear,
     midQuarterTriggered: run.midQuarterTest.midQuarterTriggered,
-    partI: {
-      line1MaxAmountCents: limits.sec179MaxCents,
-      line2TotalCostSec179Cents: totalSec179Cost,
-      line3ThresholdCostCents: limits.sec179PhaseoutStartCents,
-      line4ReductionCents: run.sec179PhaseoutReductionCents,
-      line5DollarLimitationCents: run.sec179DollarLimitCents,
-      line8TotalElectedCents: run.sec179TotalAllowedCents + run.sec179CarryforwardOutCents,
-      line10CarryoverFromPriorYearCents: options?.priorSec179CarryforwardCents ?? 0n,
-      line12Sec179ExpenseDeductionCents: run.sec179TotalAllowedCents,
-      line13CarryoverToNextYearCents: run.sec179CarryforwardOutCents,
-    },
-    partII: { line14SpecialAllowanceBonusCents: nonListedBonus },
+    partI,
+    partII,
     partIII,
     partIV: {
-      line21ListedPropertyCents: partV.line28TotalListedDepreciationCents,
-      line22TotalDeductionCents: run.totalDepreciationCents,
+      line21ListedPropertyCents: line21,
+      line22TotalDeductionCents: crossFootLine22(partI, partII, partIII, line21),
     },
     partV,
   };
 }
 
-function sumCurrentYear179Cost(assets: readonly AssetRecord[], taxYear: number): bigint {
-  let sum = 0n;
-  for (const a of assets) {
-    if (parseIsoDate(a.placedInServiceDate).year === taxYear && a.propertyClass !== RESIDENTIAL_CLASS && a.propertyClass !== NONRESIDENTIAL_CLASS) {
-      sum += a.costCents;
-    }
-  }
-  return sum;
+function crossFootLine22(
+  partI: Form4562PartI,
+  partII: Form4562Workpaper['partII'],
+  partIII: Form4562Workpaper['partIII'],
+  line21: bigint,
+): bigint {
+  let sectionB = 0n;
+  for (const line of partIII.sectionB) sectionB += line.depreciationCents;
+  return partI.line12Sec179ExpenseDeductionCents
+    + partII.line14SpecialAllowanceBonusCents
+    + partIII.line17PriorYearMacrsCents
+    + sectionB
+    + partIII.sectionCAdsTotalCents
+    + line21;
 }
 
 function sumNonListedBonus(

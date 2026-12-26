@@ -7,7 +7,7 @@ type FlagMap = ReadonlyMap<string, string>;
 
 const COMMAND_FLAGS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['init', flagSet(['dir', 'json'])],
-  ['add', flagSet(['dir', 'json', 'id', 'name', 'date', 'cost', 'class', 'category', 'method', 'sec179', 'bonus-opt-out', 'listed', 'biz-use', 'gaap-method', 'gaap-life', 'salvage'])],
+  ['add', flagSet(['dir', 'json', 'id', 'name', 'date', 'acquisition-date', 'cost', 'class', 'category', 'method', 'sec179', 'bonus-opt-out', 'listed', 'biz-use', 'gaap-method', 'gaap-life', 'salvage'])],
   ['list', flagSet(['dir', 'json'])],
   ['depreciate', flagSet(['dir', 'json', 'year', 'book', 'regime', 'taxable-income'])],
   ['project', flagSet(['dir', 'json', 'start', 'years', 'book'])],

@@ -133,7 +133,7 @@ function allocateSection179ForYear(
   regime: TaxRegime,
 ): Sec179Allocation {
   const limits = getAnnualTaxLimits(options.taxYear, regime);
-  const totalEligibleCost = sumEligibleSec179Cost(assets, options.taxYear);
+  const totalEligibleCost = sumSec179EligibleCostCents(assets, options.taxYear);
   const phaseoutReduction = clampNonNegative(totalEligibleCost - limits.sec179PhaseoutStartCents);
   const effectiveDollarCap = clampNonNegative(limits.sec179MaxCents - phaseoutReduction);
   const incomeCap = options.taxableIncomeLimitCents ?? effectiveDollarCap;
@@ -167,12 +167,26 @@ function allocateSection179ForYear(
   };
 }
 
-function sumEligibleSec179Cost(assets: readonly AssetRecord[], taxYear: number): bigint {
+/** Form 4562 Line 2: business-use cost of §179-eligible property placed in service this year. */
+export function sumSec179EligibleCostCents(assets: readonly AssetRecord[], taxYear: number): bigint {
   let sum = 0n;
   for (const a of assets) {
     if (isSec179EligibleInYear(a, taxYear)) {
       sum += mulBps(a.costCents, a.businessUseBps);
     }
+  }
+  return sum;
+}
+
+/** Form 4562 Line 8: current-year §179 elected cost only (excludes prior-year carryover). */
+export function sumSec179ElectedCostCents(
+  assets: readonly AssetRecord[],
+  taxYear: number,
+  suvCapCents: bigint,
+): bigint {
+  let sum = 0n;
+  for (const a of assets) {
+    if (isSec179EligibleInYear(a, taxYear)) sum += capAssetSec179Request(a, suvCapCents);
   }
   return sum;
 }
