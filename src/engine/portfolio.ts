@@ -7,6 +7,7 @@
 import { parseIsoDate } from '../core/dates.ts';
 import { clampNonNegative, minBig, mulBps } from '../core/money.ts';
 import { getAnnualTaxLimits, type TaxRegime } from '../tax-tables/statutory-limits.ts';
+import { assertSupportedMacrsClass } from './asset-validation.ts';
 import { computeGaapYear } from './book-gaap.ts';
 import { computeTaxBookYear } from './book-tax.ts';
 import { evaluateMidQuarterTest, isRealPropertyClass, resolveEffectiveConvention } from './mid-quarter.ts';
@@ -34,6 +35,7 @@ export function runPortfolioDepreciation(
   options: DepreciationRunOptions,
 ): PortfolioDepreciationResult {
   const regime: TaxRegime = options.regime ?? 'obbba';
+  assertPortfolioMacrsClasses(assets);
   const sec179 = allocateSection179ForYear(assets, options, regime);
   const mqByYear = computeMidQuarterMap(assets, sec179.allowedByAsset);
   const mqTest = evaluateMidQuarterTest(assets, options.taxYear, sec179.allowedByAsset);
@@ -76,6 +78,12 @@ interface RowComputeCtx {
   readonly regime: TaxRegime;
   readonly mqByYear: ReadonlyMap<number, boolean>;
   readonly sec179: Sec179Allocation;
+}
+
+function assertPortfolioMacrsClasses(assets: readonly AssetRecord[]): void {
+  for (const asset of assets) {
+    assertSupportedMacrsClass(asset.propertyClass, asset.id);
+  }
 }
 
 function computeRowForAsset(asset: AssetRecord, ctx: RowComputeCtx): AssetYearDepreciation | null {

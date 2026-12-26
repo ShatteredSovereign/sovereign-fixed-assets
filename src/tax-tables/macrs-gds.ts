@@ -72,9 +72,10 @@ export function getMacrsGdsPersonalRates(
   const cached = PARSED_CACHE.get(cacheKey);
   if (cached !== undefined) return cached;
 
-  const raw = RAW_TABLES[key][propertyClass];
-  if (raw.length === 0) {
-    fail('INVALID_RATE', `No GDS MACRS table for ${propertyClass}-year ${convention}`);
+  const table: Readonly<Partial<Record<number, string>>> = RAW_TABLES[key];
+  const raw = table[propertyClass];
+  if (raw === undefined || raw.length === 0) {
+    fail('INVALID_RATE', `No GDS MACRS table for ${String(propertyClass)}-year ${convention}`);
   }
   const parsed = raw.split(',').map((s) => BigInt(s));
   PARSED_CACHE.set(cacheKey, parsed);

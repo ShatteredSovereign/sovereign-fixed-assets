@@ -9,6 +9,7 @@ import { getAmt150DbRates, getMacrsAdsRates } from '../tax-tables/macrs-ads.ts';
 import { disposalProrationFraction, getMacrsGdsPersonalRates, type PersonalPropertyClass } from '../tax-tables/macrs-gds.ts';
 import { getMacrsNonresidential39Rates, getMacrsResidential275Rates } from '../tax-tables/macrs-real.ts';
 import { getAnnualTaxLimits, luxuryAutoCapForRecoveryYear, type AnnualTaxLimits, type TaxRegime } from '../tax-tables/statutory-limits.ts';
+import { assertSupportedMacrsClass } from './asset-validation.ts';
 import { isRealPropertyClass } from './mid-quarter.ts';
 import type { AssetRecord, AssetYearDepreciation, BookType, Convention, DepreciationMethod } from './types.ts';
 
@@ -32,6 +33,7 @@ export interface TaxBookYearInput {
 /** Compute one year's Federal Tax, AMT, or State depreciation row for an asset. */
 export function computeTaxBookYear(input: TaxBookYearInput): AssetYearDepreciation | null {
   const { asset, targetYear, book, convention, regime } = input;
+  assertSupportedMacrsClass(asset.propertyClass, asset.id);
   const placed = parseIsoDate(asset.placedInServiceDate);
   if (targetYear < placed.year) return null;
   const disposedYear = asset.disposal !== undefined ? parseIsoDate(asset.disposal.disposedDate).year : null;
