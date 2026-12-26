@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Flagship Web UI: Dark Obsidian default with a persisted Crisp Paper-Light toggle, `tabular-nums`, the original 4-pointed Sovereign Crown SVG emblem, and Ctrl+K quick jump.
+- Interactive 6-year MACRS / Section 179 / Bonus schedules with a Federal Tax vs GAAP Book switcher, a GAAP book vs federal tax depreciation comparison, and the Form 4562 / 4797 summaries.
+- Replayable interactive onboarding tutorial with a persistent Replay Tutorial button.
+- HTML and JSON responses add `nosniff` (HTML also `X-Frame-Options: DENY` and `no-referrer`). Still bound to 127.0.0.1 only, zero telemetry.
+
 ## 0.1.0 — 2026-12-25
 
 - Initial release of `sovereign-fixed-assets`.
