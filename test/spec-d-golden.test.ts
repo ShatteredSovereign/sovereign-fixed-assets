@@ -407,11 +407,11 @@ describe('Spec D Suite 3 — OBBBA/TCJA split, §179, §280F, Form 4562', () => 
     assert.equal(run.rows.find((r) => r.assetId === 'S3-02')?.bonusDepreciationCents, 10_000_000n);
   });
 
-  it('omitted acquisitionDate keeps portfolio regime; explicit tcja remains a what-if override', () => {
+  it('omitted TY2025 acquisitionDate defaults to conservative 40% TCJA bonus; explicit tcja remains a what-if override', () => {
     const omitted = makeAsset({
       id: 'LEGACY', placedInServiceDate: '2025-03-01', costCents: 10_000_000n, propertyClass: 5, bonusOptOut: false,
     });
-    assert.equal(yearDepr(omitted, 2025, 'obbba').bonusDepreciationCents, 10_000_000n);
+    assert.equal(yearDepr(omitted, 2025, 'obbba').bonusDepreciationCents, 4_000_000n);
     assert.equal(yearDepr(omitted, 2025, 'tcja').bonusDepreciationCents, 4_000_000n);
     const dated = makeAsset({
       id: 'DATED', acquisitionDate: '2025-01-20', placedInServiceDate: '2025-03-01',

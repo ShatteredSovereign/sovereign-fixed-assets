@@ -53,7 +53,7 @@ describe('engine/multi-book depreciation', () => {
     const assets = [slAsset, ddbAsset, uopAsset];
 
     const fed = runPortfolioDepreciation(assets, { taxYear: 2025, book: 'federal-tax', regime: 'obbba' });
-    assert.equal(fed.rows.find((r) => r.assetId === 'A-SL')?.bonusDepreciationCents, 10_000_000n);
+    assert.equal(fed.rows.find((r) => r.assetId === 'A-SL')?.bonusDepreciationCents, 4_000_000n);
 
     const state = runPortfolioDepreciation(assets, { taxYear: 2025, book: 'state', regime: 'obbba' });
     const stateRow = state.rows.find((r) => r.assetId === 'A-SL');

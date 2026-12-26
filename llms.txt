@@ -8,5 +8,6 @@
 - `runPortfolioDepreciation`, `projectPortfolioDepreciation`, `evaluateMidQuarterTest`
 - `calculateDisposal`, `computeExchange1031`
 - `generateForm4562`, `generateForm4797`, `buildGlSyncBatch`
+- `listClientAssetBooks`, `listClientYears`, `snapshotClientYear`, `rolloverClientYear`, `exportClientArchive`, `verifyClientArchive`
 - `importAssetsFromCsv`, `exportAssetsToCsv`
 - `startFixedAssetsUiServer`, `runCli`

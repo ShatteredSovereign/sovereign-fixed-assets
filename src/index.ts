@@ -46,6 +46,8 @@ export {
   getAnnualTaxLimitsForAsset,
   luxuryAutoCapForRecoveryYear,
   resolveBonusRateBps,
+  isMissingTy2025AcquisitionDate,
+  TY2025_CONSERVATIVE_BONUS_BPS,
   type AnnualTaxLimits,
   type LuxuryAutoCaps,
   type TaxRegime,
@@ -58,6 +60,7 @@ export type {
   Convention,
   DepreciationMethod,
   DepreciationRunOptions,
+  DepreciationWarning,
   DisposalCalculation,
   DisposalEvent,
   Exchange1031Result,
@@ -71,6 +74,13 @@ export type {
 export { evaluateMidQuarterTest, isRealPropertyClass, resolveEffectiveConvention } from './engine/mid-quarter.ts';
 export { computeGaapYear } from './engine/book-gaap.ts';
 export { computeTaxBookYear, type TaxBookYearInput } from './engine/book-tax.ts';
+export { applySec280fCeiling, passengerAutoBusinessUseCapCents } from './engine/sec280f.ts';
+export {
+  assertTy2025AcquisitionDates,
+  collectTy2025AcquisitionDateWarnings,
+  isTy2025BonusEligibleAsset,
+  MISSING_TY2025_ACQUISITION_DATE,
+} from './engine/ty2025-bonus-guard.ts';
 export {
   projectPortfolioDepreciation,
   runPortfolioDepreciation,
@@ -93,7 +103,32 @@ export {
   type GlSyncBatch,
 } from './reports/gl-sync.ts';
 export { exportAssetsToCsv, importAssetsFromCsv, type CsvImportFormat } from './reports/csv-migration.ts';
+export { canonicalEquals, canonicalJson, canonicalSha256, parseCanonicalJson, toCanonicalValue } from './core/fs-atomic.ts';
 export { FixedAssetsStore, type SeatRole } from './store/asset-store.ts';
+export { migrateLedgerDocument, type LedgerDocument } from './store/ledger-schema.ts';
+export {
+  getClientAssetBook,
+  listClientAssetBooks,
+  listClientForm4562Schedules,
+  listClientYears,
+  setLedgerClientContext,
+  snapshotClientYear,
+  type ClientAssetBook,
+  type SnapshotClientYearInput,
+} from './store/client-books.ts';
+export {
+  rolloverAssetBook,
+  rolloverClientYear,
+  type RolloverClientYearInput,
+  type RolloverClientYearResult,
+  type RolloverSummary,
+} from './store/client-rollover.ts';
+export {
+  CLIENT_ARCHIVE_SCHEMA,
+  exportClientArchive,
+  verifyClientArchive,
+  type ClientArchiveManifest,
+} from './reports/client-archive.ts';
 export {
   FIXED_ASSETS_CONTRACT_TAG,
   FIXED_ASSETS_MODULE_MANIFEST,

@@ -85,7 +85,7 @@ export interface AssetRecord {
   readonly category: AssetCategory;
   readonly placedInServiceDate: string;
   /**
-   * Optional ISO acquisition date (`YYYY-MM-DD`). When omitted, portfolio `regime` controls bonus.
+   * Optional ISO acquisition date (`YYYY-MM-DD`). TY2025 omitted dates default to 40% TCJA bonus.
    * CPA REVIEW ITEM: P.L. 119-21 §70301 / IRS Notice 2026-11 TY2025 acquisition-date split.
    */
   readonly acquisitionDate?: string;
@@ -113,6 +113,17 @@ export interface AssetRecord {
   readonly disposal?: DisposalEvent;
   /** Optional §1031 carryover basis note. */
   readonly exchange1031SourceId?: string;
+  readonly lineageId?: string;
+  readonly priorAccumulatedCents?: bigint;
+  readonly clientId?: string;
+  readonly engagementId?: string;
+}
+
+/** Structured depreciation warning emitted by the portfolio runner. */
+export interface DepreciationWarning {
+  readonly code: 'MISSING_TY2025_ACQUISITION_DATE';
+  readonly assetId: string;
+  readonly message: string;
 }
 
 /** One annual depreciation row for a single asset and book. */
@@ -138,6 +149,8 @@ export interface AssetYearDepreciation {
   readonly endingAdjustedBasisCents: bigint;
   readonly section280FCapApplied: boolean;
   readonly section280FRecaptureFlag: boolean;
+  /** Business-use-prorated §280F passenger-auto ceiling in cents (`0n` if not a passenger auto). */
+  readonly sec280fCapCents: bigint;
 }
 
 /** Result of the IRS 40% Mid-Quarter test for a tax year. */
@@ -158,6 +171,12 @@ export interface DepreciationRunOptions {
   readonly taxableIncomeLimitCents?: bigint;
   /** Prior-year Section 179 carryforward entering this tax year. */
   readonly priorSec179CarryforwardCents?: bigint;
+  /** When true, fail closed if a TY2025 bonus-eligible asset omits `acquisitionDate`. */
+  readonly strictTy2025AcquisitionDate?: boolean;
+  /** Optional client identifier copied onto the run result when present. */
+  readonly clientId?: string;
+  /** Optional engagement identifier copied onto the run result when present. */
+  readonly engagementId?: string;
 }
 
 /** Portfolio-level depreciation run result. */
@@ -173,6 +192,10 @@ export interface PortfolioDepreciationResult {
   readonly totalRegularDepreciationCents: bigint;
   readonly totalDepreciationCents: bigint;
   readonly rows: readonly AssetYearDepreciation[];
+  /** Structured warnings (empty when none). */
+  readonly warnings: readonly DepreciationWarning[];
+  readonly clientId?: string;
+  readonly engagementId?: string;
 }
 
 /** Calculated gain/loss and IRC §1245 / §1250 recapture for a disposal. */

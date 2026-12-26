@@ -11,6 +11,7 @@ import { assertSupportedMacrsClass } from './asset-validation.ts';
 import { computeGaapYear } from './book-gaap.ts';
 import { computeTaxBookYear } from './book-tax.ts';
 import { evaluateMidQuarterTest, isRealPropertyClass, resolveEffectiveConvention } from './mid-quarter.ts';
+import { assertTy2025AcquisitionDates, collectTy2025AcquisitionDateWarnings } from './ty2025-bonus-guard.ts';
 import type {
   AssetRecord,
   AssetYearDepreciation,
@@ -36,6 +37,7 @@ export function runPortfolioDepreciation(
 ): PortfolioDepreciationResult {
   const regime: TaxRegime = options.regime ?? 'obbba';
   assertPortfolioMacrsClasses(assets);
+  assertTy2025AcquisitionDates(assets, options);
   const sec179 = allocateSection179ForYear(assets, options, regime);
   const mqByYear = computeMidQuarterMap(assets, sec179.allowedByAsset);
   const mqTest = evaluateMidQuarterTest(assets, options.taxYear, sec179.allowedByAsset);
@@ -46,7 +48,13 @@ export function runPortfolioDepreciation(
     if (row !== null) rows.push(row);
   }
 
-  return summarizePortfolio(options, mqTest, sec179, rows);
+  return summarizePortfolio({
+    options,
+    mqTest,
+    sec179,
+    rows,
+    warnings: collectTy2025AcquisitionDateWarnings(assets, options.taxYear, regime),
+  });
 }
 
 /** Compute a multi-year depreciation projection (default 5 years). */
@@ -206,33 +214,39 @@ function capAssetSec179Request(asset: AssetRecord, suvCapCents: bigint): bigint 
   return req;
 }
 
-function summarizePortfolio(
-  options: DepreciationRunOptions,
-  mqTest: ReturnType<typeof evaluateMidQuarterTest>,
-  sec179: Sec179Allocation,
-  rows: readonly AssetYearDepreciation[],
-): PortfolioDepreciationResult {
+interface PortfolioSummaryInput {
+  readonly options: DepreciationRunOptions;
+  readonly mqTest: ReturnType<typeof evaluateMidQuarterTest>;
+  readonly sec179: Sec179Allocation;
+  readonly rows: readonly AssetYearDepreciation[];
+  readonly warnings: PortfolioDepreciationResult['warnings'];
+}
+
+function summarizePortfolio(s: PortfolioSummaryInput): PortfolioDepreciationResult {
   let total179 = 0n;
   let totalBonus = 0n;
   let totalReg = 0n;
   let totalDepr = 0n;
-  for (const r of rows) {
+  for (const r of s.rows) {
     total179 += r.sec179AllowedCents;
     totalBonus += r.bonusDepreciationCents;
     totalReg += r.regularDepreciationCents;
     totalDepr += r.totalCurrentDepreciationCents;
   }
   return {
-    taxYear: options.taxYear,
-    book: options.book,
-    midQuarterTest: mqTest,
-    sec179DollarLimitCents: sec179.dollarLimitCents,
-    sec179PhaseoutReductionCents: sec179.phaseoutReductionCents,
+    taxYear: s.options.taxYear,
+    book: s.options.book,
+    midQuarterTest: s.mqTest,
+    sec179DollarLimitCents: s.sec179.dollarLimitCents,
+    sec179PhaseoutReductionCents: s.sec179.phaseoutReductionCents,
     sec179TotalAllowedCents: total179,
-    sec179CarryforwardOutCents: sec179.totalCarryforwardOutCents,
+    sec179CarryforwardOutCents: s.sec179.totalCarryforwardOutCents,
     totalBonusCents: totalBonus,
     totalRegularDepreciationCents: totalReg,
     totalDepreciationCents: totalDepr,
-    rows,
+    rows: s.rows,
+    warnings: s.warnings,
+    ...(s.options.clientId !== undefined ? { clientId: s.options.clientId } : {}),
+    ...(s.options.engagementId !== undefined ? { engagementId: s.options.engagementId } : {}),
   };
 }

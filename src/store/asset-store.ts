@@ -19,7 +19,12 @@ import { assertDisposalOnOrAfterPlacedInService, assertSupportedMacrsClass } fro
 import { computeExchange1031, type Exchange1031Input } from '../engine/disposals.ts';
 import type { AssetRecord, DisposalEvent, Exchange1031Result } from '../engine/types.ts';
 import type { TaxRegime } from '../tax-tables/statutory-limits.ts';
-import { deserializeAsset, serializeAsset, type SerializedAsset } from './asset-codec.ts';
+import { deserializeAsset, serializeAsset } from './asset-codec.ts';
+import {
+  migrateLedgerDocument,
+  toPersistedLedger,
+  type LedgerDocument,
+} from './ledger-schema.ts';
 
 /** Seat roles matching sovereign.module.v1 ContextSeatRole. */
 export type SeatRole =
@@ -30,13 +35,6 @@ export type SeatRole =
   | 'reviewer'
   | 'bookkeeper'
   | 'read-only';
-
-interface PersistedLedger {
-  readonly schemaVersion: '1.0.0';
-  readonly moduleContractTag: 'sovereign.fixed-assets.v1';
-  readonly updatedAt: string;
-  readonly assets: readonly SerializedAsset[];
-}
 
 const LEDGER_FILENAME = 'assets.json';
 const CHECKSUM_FILENAME = 'checksum.sha256';
@@ -69,13 +67,23 @@ export class FixedAssetsStore {
     return { ok: expected === actual, expected, actual };
   }
 
+  /** Load the migrated ledger document (empty when the file does not exist). */
+  loadLedger(): LedgerDocument {
+    if (!existsSync(this.ledgerPath)) {
+      return migrateLedgerDocument({ schemaVersion: '1.0.0', assets: [], updatedAt: new Date().toISOString() });
+    }
+    return migrateLedgerDocument(parseSafeJson(readRegularFileSafe(this.ledgerPath)));
+  }
+
   /** Load all fixed-asset records from disk. */
   listAssets(): readonly AssetRecord[] {
-    if (!existsSync(this.ledgerPath)) return [];
-    const raw = readRegularFileSafe(this.ledgerPath);
-    const parsed = parseSafeJson(raw) as Partial<PersistedLedger>;
-    if (!Array.isArray(parsed.assets)) fail('STORAGE_CORRUPT', 'Fixed-assets ledger is missing assets array');
-    return parsed.assets.map(deserializeAsset);
+    return this.loadLedger().assets.map(deserializeAsset);
+  }
+
+  /** Persist a full migrated ledger document (RBAC enforced by callers). */
+  saveLedger(doc: LedgerDocument, role: SeatRole = 'owner'): void {
+    assertWriteAllowed(role);
+    this.writeLedger(doc);
   }
 
   /** Fetch a single asset by ID, or null if not found. */
@@ -158,12 +166,12 @@ export class FixedAssetsStore {
   }
 
   private saveAssets(assets: readonly AssetRecord[]): void {
-    const payload: PersistedLedger = {
-      schemaVersion: '1.0.0',
-      moduleContractTag: 'sovereign.fixed-assets.v1',
-      updatedAt: new Date().toISOString(),
-      assets: assets.map(serializeAsset),
-    };
+    const current = existsSync(this.ledgerPath) ? this.loadLedger() : migrateLedgerDocument({ assets: [] });
+    this.writeLedger({ ...current, assets: assets.map(serializeAsset) });
+  }
+
+  private writeLedger(doc: LedgerDocument): void {
+    const payload = toPersistedLedger(doc, new Date().toISOString());
     const json = JSON.stringify(payload, null, 2) + '\n';
     writeFileAtomic(this.ledgerPath, json);
     writeFileAtomic(this.checksumPath, sha256Hex(json) + '\n');
