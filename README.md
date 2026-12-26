@@ -6,7 +6,7 @@
 
 Deterministic, zero-dependency, zero-telemetry **multi-book fixed-asset and IRS MACRS depreciation engine** (CLI `sfa`, local Web UI, TypeScript library, and `sovereign.module.v1` bolt-in module for `sovereign-accounting`). Built with Grok Build.
 
-Works **100% standalone** with any user-chosen local data folder — zero runtime dependency on `sovereign-accounting` — and bolts seamlessly into `sovereign-accounting` via the `sovereign.module.v1` contract (`sovereign.fixed-assets.v1`).
+Works **100% standalone** with any user-chosen local data folder, with zero runtime dependency on `sovereign-accounting`, and bolts into `sovereign-accounting` via the `sovereign.module.v1` contract (`sovereign.fixed-assets.v1`).
 
 ## Capabilities
 
@@ -72,4 +72,4 @@ npm run stress   # 2,500-asset multi-book + 5-yr projection + Form 4562 + GL str
 
 ## License
 
-MIT — © Tyler Tolbert / Infinite Systems LLC.
+MIT. Copyright (c) Tyler Tolbert / Infinite Systems LLC.
