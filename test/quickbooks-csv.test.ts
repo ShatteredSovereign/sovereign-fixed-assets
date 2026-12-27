@@ -34,6 +34,7 @@ describe('QuickBooks Fixed Asset List CSV importer', () => {
     assert.equal(result.assets[0]?.propertyClass, 5);
     assert.equal(result.assets[0]?.category, 'computers');
     assert.equal(result.assets[0]?.priorAccumulatedCents, 80_000n);
+    assert.equal(result.assets[0]?.businessUseBps, 10_000n);
     assert.equal(result.assets[1]?.disposal?.disposedDate, '2025-06-01');
     assert.equal(result.assets[1]?.disposal?.proceedsCents, 1_800_000n);
     assert.equal(result.assets[1]?.listedProperty, 'passenger-auto');
@@ -70,6 +71,9 @@ describe('QuickBooks Fixed Asset List CSV importer', () => {
   it('fails closed on malformed dates, negative costs, hostile rows, and accum over cost', () => {
     assert.throws(() => importQuickBooksFixedAssetCsv('Asset Name,Purchase Cost,Purchase Date\nX,100,not-a-date\n'), FixedAssetError);
     assert.throws(() => importQuickBooksFixedAssetCsv('Asset Name,Purchase Cost,Purchase Date\nX,-5,2025-01-01\n'), FixedAssetError);
+    assert.throws(() => importQuickBooksFixedAssetCsv('Asset Name,Purchase Cost,Purchase Date\nX,"($1,234.56)",2025-01-01\n'), FixedAssetError);
+    const zeroParen = importQuickBooksFixedAssetCsv('Asset Name,Purchase Cost,Purchase Date\nZero,($0.00),2025-01-01\n');
+    assert.equal(zeroParen.assets[0]?.costCents, 0n);
     assert.throws(() => importQuickBooksFixedAssetCsv('Asset Name,Purchase Cost,Purchase Date,Accumulated Depreciation\nX,100,2025-01-01,250\n'), FixedAssetError);
     assert.throws(() => importQuickBooksFixedAssetCsv('only-header\n'), FixedAssetError);
     assert.throws(

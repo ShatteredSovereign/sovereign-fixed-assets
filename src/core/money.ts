@@ -12,18 +12,37 @@ export const PPM_ONE_HUNDRED = 1_000_000n;
 
 const MONEY_PATTERN = /^(-?)(?:\$)?(\d+(?:,\d{3})*|\d+)(?:\.(\d{1,2}))?$/;
 
-/** Parse a dollar string (e.g. "$12,345.67", "-500", "0.5") into exact bigint cents. */
+/** Parse a dollar string (e.g. "$12,345.67", "-500", "0.5", "($1,234.56)") into exact bigint cents. */
 export function parseMoneyToCents(raw: string): bigint {
-  const trimmed = raw.trim();
-  const match = MONEY_PATTERN.exec(trimmed);
+  const parsed = splitAccountingAmount(raw.trim());
+  const match = MONEY_PATTERN.exec(parsed.body);
   if (match === null) {
     fail('INVALID_MONEY', `Invalid dollar amount: "${raw}"`);
   }
-  const sign = match[1] === '-' ? -1n : 1n;
+  if (parsed.parenNegative && match[1] === '-') {
+    fail('INVALID_MONEY', `Invalid dollar amount: "${raw}"`);
+  }
+  const cents = unsignedCentsFromMatch(match);
+  const negative = parsed.parenNegative || match[1] === '-';
+  if (!negative || cents === 0n) return cents;
+  return -cents;
+}
+
+function splitAccountingAmount(trimmed: string): { readonly body: string; readonly parenNegative: boolean } {
+  if (!isParenWrapped(trimmed)) return { body: trimmed, parenNegative: false };
+  const inner = trimmed.slice(1, -1).trim();
+  if (inner.length === 0) fail('INVALID_MONEY', `Invalid dollar amount: "${trimmed}"`);
+  return { body: inner, parenNegative: true };
+}
+
+function isParenWrapped(trimmed: string): boolean {
+  return trimmed.length >= 2 && trimmed.startsWith('(') && trimmed.endsWith(')');
+}
+
+function unsignedCentsFromMatch(match: RegExpExecArray): bigint {
   const whole = BigInt((match[2] ?? '0').replaceAll(',', ''));
-  const fracRaw = match[3] ?? '';
-  const frac = BigInt(fracRaw.padEnd(2, '0'));
-  return sign * (whole * 100n + frac);
+  const frac = BigInt((match[3] ?? '').padEnd(2, '0'));
+  return whole * 100n + frac;
 }
 
 /** Format bigint cents into a deterministic fixed-point dollar string (e.g. "$1,234.56"). */
