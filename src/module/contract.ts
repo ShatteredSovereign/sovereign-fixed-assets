@@ -56,7 +56,7 @@ export const FIXED_ASSETS_MODULE_MANIFEST: FixedAssetsModuleManifest = {
   moduleContractTag: FIXED_ASSETS_CONTRACT_TAG,
   id: 'fixed-assets',
   name: 'Fixed Assets',
-  version: '0.1.0',
+  version: '0.2.0',
   description:
     'Multi-book MACRS/GAAP/AMT/State depreciation schedules, Section 179, Bonus, §280F listed property, disposals, §1031 exchanges, Form 4562 & Form 4797.',
   required: false,

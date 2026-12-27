@@ -40,6 +40,10 @@
 - Replayable interactive onboarding tutorial with a persistent Replay Tutorial button.
 - HTML and JSON responses add `nosniff` (HTML also `X-Frame-Options: DENY` and `no-referrer`). Still bound to 127.0.0.1 only, zero telemetry.
 
+## 0.2.0 — 2026-12-27
+
+- Clean Alpha release. Includes GL export accounts aligned with the sovereign-accounting chart of accounts and the Wave 1-3 fresh-buyer fixes.
+
 ## 0.1.0 — 2026-12-25
 
 - Initial release of `sovereign-fixed-assets`.
