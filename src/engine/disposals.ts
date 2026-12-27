@@ -1,6 +1,7 @@
 /**
- * Asset Disposals, IRC §1245 & §1250 Depreciation Recapture, and IRC §1031 Like-Kind Exchanges.
- * Supports full and partial disposals and real-property §1031 basis rollover.
+ * Asset Disposals, IRC §1245 & §1250 Depreciation Recapture.
+ * Supports full and partial disposals. GAAP book gain/loss is reported
+ * alongside the federal-tax Form 4797 realized amount.
  */
 import { compareIsoDates, isLongTermHolding, parseIsoDate } from '../core/dates.ts';
 import { fail } from '../core/errors.ts';
@@ -11,8 +12,9 @@ import { runPortfolioDepreciation } from './portfolio.ts';
 import type {
   AssetRecord,
   DisposalCalculation,
-  Exchange1031Result,
 } from './types.ts';
+
+export { computeExchange1031, type Exchange1031Input } from './exchange-1031.ts';
 
 /** Calculate gain/loss and §1245 / §1250 recapture for a disposed asset. */
 function requireDisposedAsset(assets: readonly AssetRecord[], assetId: string): AssetRecord {
@@ -45,7 +47,33 @@ export function calculateDisposal(
   const allocatedAccum = mulBps(fullAccum, disp.disposedPortionBps);
   const adjustedBasis = clampNonNegative(allocatedCost - allocatedAccum);
   const netProceeds = disp.proceedsCents - disp.sellingExpensesCents;
-  return classifyGainRecapture({ asset, allocatedCost, allocatedAccum, adjustedBasis, netProceeds, realizedGainLoss: netProceeds - adjustedBasis });
+  const gaap = gaapDisposalAmounts({
+    assets, asset, dispYear, disposedPortionBps: disp.disposedPortionBps, netProceeds, regime,
+  });
+  return classifyGainRecapture({
+    asset, allocatedCost, allocatedAccum, adjustedBasis, netProceeds,
+    realizedGainLoss: netProceeds - adjustedBasis, ...gaap,
+  });
+}
+
+function gaapDisposalAmounts(c: {
+  readonly assets: readonly AssetRecord[];
+  readonly asset: AssetRecord;
+  readonly dispYear: number;
+  readonly disposedPortionBps: bigint;
+  readonly netProceeds: bigint;
+  readonly regime: TaxRegime;
+}): Pick<DisposalCalculation, 'gaapAccumulatedDeprCents' | 'gaapAdjustedBasisCents' | 'gaapRealizedGainLossCents'> {
+  const gaapRun = runPortfolioDepreciation(c.assets, { taxYear: c.dispYear, book: 'gaap', regime: c.regime });
+  const gaapRow = gaapRun.rows.find((r) => r.assetId === c.asset.id);
+  const gaapAccum = mulBps(gaapRow?.endingAccumulatedCents ?? 0n, c.disposedPortionBps);
+  const gaapCost = mulBps(gaapRow?.businessBasisCents ?? c.asset.costCents, c.disposedPortionBps);
+  const gaapAdjustedBasis = clampNonNegative(gaapCost - gaapAccum);
+  return {
+    gaapAccumulatedDeprCents: gaapAccum,
+    gaapAdjustedBasisCents: gaapAdjustedBasis,
+    gaapRealizedGainLossCents: c.netProceeds - gaapAdjustedBasis,
+  };
 }
 
 interface GainRecaptureCtx {
@@ -55,6 +83,9 @@ interface GainRecaptureCtx {
   readonly adjustedBasis: bigint;
   readonly netProceeds: bigint;
   readonly realizedGainLoss: bigint;
+  readonly gaapAccumulatedDeprCents: bigint;
+  readonly gaapAdjustedBasisCents: bigint;
+  readonly gaapRealizedGainLossCents: bigint;
 }
 
 function classifyGainRecapture(c: GainRecaptureCtx): DisposalCalculation {
@@ -87,6 +118,9 @@ function classifyGainRecapture(c: GainRecaptureCtx): DisposalCalculation {
   return buildDisposalCalculation({
     asset, dispDate: disp.disposedDate, realProp, longTerm, allocatedCost, allocatedAccum,
     adjustedBasis, netProceeds, realizedGainLoss, sec1245, sec1250, sec1231, ordinary,
+    gaapAccumulatedDeprCents: c.gaapAccumulatedDeprCents,
+    gaapAdjustedBasisCents: c.gaapAdjustedBasisCents,
+    gaapRealizedGainLossCents: c.gaapRealizedGainLossCents,
   });
 }
 
@@ -104,6 +138,9 @@ interface DisposalBuildCtx {
   readonly sec1250: bigint;
   readonly sec1231: bigint;
   readonly ordinary: bigint;
+  readonly gaapAccumulatedDeprCents: bigint;
+  readonly gaapAdjustedBasisCents: bigint;
+  readonly gaapRealizedGainLossCents: bigint;
 }
 
 function buildDisposalCalculation(c: DisposalBuildCtx): DisposalCalculation {
@@ -130,73 +167,8 @@ function buildDisposalCalculation(c: DisposalBuildCtx): DisposalCalculation {
     section1231GainLossCents: c.sec1231,
     sec1231GainCents: c.sec1231,
     ordinaryGainLossCents: c.ordinary,
+    gaapAccumulatedDeprCents: c.gaapAccumulatedDeprCents,
+    gaapAdjustedBasisCents: c.gaapAdjustedBasisCents,
+    gaapRealizedGainLossCents: c.gaapRealizedGainLossCents,
   };
-}
-
-/** Input for an IRC §1031 like-kind exchange of real property. */
-export interface Exchange1031Input {
-  readonly relinquishedAssetId: string;
-  readonly replacementAssetId: string;
-  readonly replacementName: string;
-  readonly exchangeDate: string;
-  readonly fairMarketValueReceivedCents: bigint;
-  readonly bootReceivedCents: bigint;
-  readonly bootPaidCents: bigint;
-}
-
-/**
- * Compute an IRC §1031 like-kind exchange (post-TCJA: real property only)
- * and return both the exchange summary and the replacement AssetRecord with carryover basis.
- */
-export function computeExchange1031(
-  assets: readonly AssetRecord[],
-  input: Exchange1031Input,
-  regime: TaxRegime = 'obbba',
-): { readonly summary: Exchange1031Result; readonly replacementAsset: AssetRecord } {
-  const relinquished = assets.find((a) => a.id === input.relinquishedAssetId);
-  if (relinquished === undefined) {
-    fail('ASSET_NOT_FOUND', `Asset not found: "${input.relinquishedAssetId}"`);
-  }
-  if (!isRealPropertyClass(relinquished.propertyClass)) {
-    fail('NOT_ELIGIBLE_1031', 'IRC §1031 like-kind exchanges apply only to real property (27.5-yr or 39-yr)');
-  }
-
-  const exchYear = parseIsoDate(input.exchangeDate).year;
-  const run = runPortfolioDepreciation(assets, { taxYear: exchYear, book: 'federal-tax', regime });
-  const row = run.rows.find((r) => r.assetId === relinquished.id);
-  const adjBasis = row?.endingAdjustedBasisCents ?? relinquished.costCents;
-
-  const amountRealized = input.fairMarketValueReceivedCents + input.bootReceivedCents;
-  const realizedGain = amountRealized - (adjBasis + input.bootPaidCents);
-  const recognizedGain = realizedGain > 0n ? minBig(realizedGain, input.bootReceivedCents) : 0n;
-  const deferredGain = realizedGain > 0n ? realizedGain - recognizedGain : 0n;
-  const carryoverBasis = clampNonNegative(
-    adjBasis + input.bootPaidCents - input.bootReceivedCents + recognizedGain,
-  );
-
-  const summary: Exchange1031Result = {
-    relinquishedAssetId: relinquished.id,
-    replacementAssetId: input.replacementAssetId,
-    exchangeDate: input.exchangeDate,
-    relinquishedAdjustedBasisCents: adjBasis,
-    fairMarketValueReceivedCents: input.fairMarketValueReceivedCents,
-    bootReceivedCents: input.bootReceivedCents,
-    bootPaidCents: input.bootPaidCents,
-    realizedGainCents: realizedGain,
-    recognizedGainCents: recognizedGain,
-    deferredGainCents: deferredGain,
-    replacementCarryoverBasisCents: carryoverBasis,
-  };
-
-  const replacementAsset: AssetRecord = {
-    ...relinquished,
-    id: input.replacementAssetId,
-    name: input.replacementName,
-    placedInServiceDate: input.exchangeDate,
-    costCents: carryoverBasis,
-    sec179RequestedCents: 0n,
-    exchange1031SourceId: relinquished.id,
-  };
-
-  return { summary, replacementAsset };
 }

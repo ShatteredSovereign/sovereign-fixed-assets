@@ -9,6 +9,7 @@ import type { AnnualTaxLimits } from '../tax-tables/statutory-limits.ts';
 import {
   FULL_DISPOSAL_BPS,
   isFullDisposal,
+  isPlacedAndFullyDisposedInYear,
   retainedBpsAfterYear,
   scaleCentsByBps,
 } from './partial-disposal.ts';
@@ -119,6 +120,7 @@ function computeSingleTaxYearStep(s: YearStepInput): {
 }
 
 function tentativeYearDepr(s: YearStepInput, remainingBasis: bigint, y1Special: bigint): bigint {
+  if (isPlacedAndFullyDisposedInYear(s.asset, s.yr)) return 0n;
   if (isPassengerAutoPostRecovery(s.asset, s.recYr, s.rates.length)) {
     return applyMaybeDisposal(s, remainingBasis);
   }

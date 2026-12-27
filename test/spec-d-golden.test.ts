@@ -420,7 +420,9 @@ describe('Spec D Suite 3 — OBBBA/TCJA split, §179, §280F, Form 4562', () => 
     assert.equal(yearDepr(dated, 2025, 'tcja').bonusDepreciationCents, 4_000_000n);
     assert.equal(resolveBonusRateBps(2025, 'obbba', '2025-01-19', '2025-02-01'), 4_000n);
     assert.equal(resolveBonusRateBps(2025, 'obbba', '2025-01-20', '2025-01-19'), 4_000n);
-    assert.equal(resolveBonusRateBps(2026, 'obbba', '2025-01-10', '2026-03-01'), 10_000n);
+    assert.equal(resolveBonusRateBps(2026, 'obbba', '2025-01-10', '2026-03-01'), 2_000n);
+    assert.equal(resolveBonusRateBps(2026, 'obbba', '2025-01-20', '2026-03-01'), 10_000n);
+    assert.equal(resolveBonusRateBps(2027, 'obbba', '2025-01-10', '2027-03-01'), 0n);
   });
 
   it('S3-03 TY2025 §179 phase-out + carryover + income cap matches Form 4562 Part I to the cent', () => {

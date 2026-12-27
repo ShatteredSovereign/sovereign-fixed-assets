@@ -86,11 +86,22 @@ export interface AssetRecord {
   readonly placedInServiceDate: string;
   /**
    * Optional ISO acquisition date (`YYYY-MM-DD`). TY2025 omitted dates default to 40% TCJA bonus.
-   * CPA REVIEW ITEM: P.L. 119-21 §70301 / IRS Notice 2026-11 TY2025 acquisition-date split.
+   * CPA REVIEW ITEM: P.L. 119-21 §70301 / IRS Notice 2026-11 acquisition-date split.
    */
   readonly acquisitionDate?: string;
+  /**
+   * Alias of `acquisitionDate` accepted from JSON/CLI callers.
+   * When both are present they must match.
+   */
+  readonly acquiredDate?: string;
   readonly costCents: bigint;
   readonly propertyClass: PropertyClass;
+  /** Optional class token; `str-39` classifies a short-term rental as 39-year nonresidential. */
+  readonly assetClass?: 'str-39';
+  /** When true, classify the building as 39-year STR nonresidential real property. */
+  readonly isShortTermRental?: boolean;
+  /** When true and the annual de minimis election is on, expense the item immediately. */
+  readonly deMinimisSafeHarbor?: boolean;
   readonly taxMethod: 'macrs-gds' | 'macrs-ads';
   readonly adsRecoveryYears?: number;
   /** Optional explicit convention override; when omitted, auto-computed (MM for real, HY/MQ via 40% test). */
@@ -121,7 +132,10 @@ export interface AssetRecord {
 
 /** Structured depreciation warning emitted by the portfolio runner. */
 export interface DepreciationWarning {
-  readonly code: 'MISSING_TY2025_ACQUISITION_DATE';
+  readonly code:
+    | 'MISSING_TY2025_ACQUISITION_DATE'
+    | 'MISSING_ACQUISITION_DATE'
+    | 'SHORT_TERM_RENTAL_39_YEAR';
   readonly assetId: string;
   readonly message: string;
 }
@@ -151,6 +165,8 @@ export interface AssetYearDepreciation {
   readonly section280FRecaptureFlag: boolean;
   /** Business-use-prorated §280F passenger-auto ceiling in cents (`0n` if not a passenger auto). */
   readonly sec280fCapCents: bigint;
+  /** Immediate Treas. Reg. §1.263(a)-1(f) expense in cents (`0n` when the item is depreciated). */
+  readonly deMinimisExpenseCents: bigint;
 }
 
 /** Result of the IRS 40% Mid-Quarter test for a tax year. */
@@ -160,6 +176,10 @@ export interface MidQuarterTestResult {
   readonly q4PersonalPropertyBasisCents: bigint;
   readonly q4PercentageBps: bigint;
   readonly midQuarterTriggered: boolean;
+  /** Convention applied to current-year personal property after the 40% test. */
+  readonly conventionApplied: 'HY' | 'MQ';
+  /** Count of current-year items excluded from the Q4 numerator and denominator. */
+  readonly excludedItemsCount: number;
 }
 
 /** Portfolio-level depreciation run options. */
@@ -177,6 +197,15 @@ export interface DepreciationRunOptions {
   readonly clientId?: string;
   /** Optional engagement identifier copied onto the run result when present. */
   readonly engagementId?: string;
+  /** Elect out of §168(k) bonus for every asset in these MACRS classes. */
+  readonly bonusOptOutPropertyClasses?: readonly PropertyClass[];
+  /** Annual Treas. Reg. §1.263(a)-1(f) de minimis safe harbor election. */
+  readonly deMinimisElection?: boolean;
+  /** When true, the de minimis threshold is $5,000; otherwise $2,500. */
+  readonly hasApplicableFinancialStatement?: boolean;
+  readonly taxpayerName?: string;
+  readonly taxpayerTin?: string;
+  readonly taxpayerAddress?: string;
 }
 
 /** Portfolio-level depreciation run result. */
@@ -194,6 +223,22 @@ export interface PortfolioDepreciationResult {
   readonly rows: readonly AssetYearDepreciation[];
   /** Structured warnings (empty when none). */
   readonly warnings: readonly DepreciationWarning[];
+  /** STR / other statutory compliance notes for the schedule. */
+  readonly complianceNotes: readonly string[];
+  /** Immediate de minimis safe-harbor expense for the tax year. */
+  readonly totalDeMinimisExpenseCents: bigint;
+  /** Treas. Reg. §1.263(a)-1(f) election statement when the annual election is on. */
+  readonly deMinimisElectionStatement?: {
+    readonly title: string;
+    readonly taxpayerName: string;
+    readonly taxpayerTin: string;
+    readonly taxpayerAddress: string;
+    readonly taxYear: number;
+    readonly hasApplicableFinancialStatement: boolean;
+    readonly thresholdCents: bigint;
+    readonly thresholdDisplay: string;
+    readonly statementText: string;
+  };
   readonly clientId?: string;
   readonly engagementId?: string;
 }
@@ -222,4 +267,10 @@ export interface DisposalCalculation {
   readonly section1231GainLossCents: bigint;
   readonly sec1231GainCents: bigint;
   readonly ordinaryGainLossCents: bigint;
+  /** GAAP book accumulated depreciation allocated to the disposed portion. */
+  readonly gaapAccumulatedDeprCents: bigint;
+  /** GAAP book adjusted basis of the disposed portion. */
+  readonly gaapAdjustedBasisCents: bigint;
+  /** GAAP book realized gain (positive) or loss (negative) on disposal. */
+  readonly gaapRealizedGainLossCents: bigint;
 }

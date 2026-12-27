@@ -37,7 +37,12 @@ const MAX_TABLE_YEAR = 2026;
 const OBBBA_ACQUISITION_CUTOFF = '2025-01-19';
 const OBBBA_SPLIT_TAX_YEAR = 2025;
 const TCJA_2025_BONUS_BPS = 4_000n;
+const TCJA_2026_BONUS_BPS = 2_000n;
+const TCJA_2025_YEAR = 2025;
+const TCJA_2026_YEAR = 2026;
+const TCJA_ZERO_BONUS_YEAR = 2027;
 const OBBBA_BONUS_BPS = 10_000n;
+const ZERO_BONUS_BPS = 0n;
 
 const TCJA_LIMITS: ReadonlyMap<number, AnnualTaxLimits> = new Map([
   [2022, {
@@ -140,26 +145,50 @@ export function getAnnualTaxLimits(
   if (base === undefined) {
     throw new Error('Unreachable: statutory limits table missing');
   }
+  return mergeAnnualTaxLimits(base, { taxYear, regime, clampedYear }, override);
+}
+
+function mergeAnnualTaxLimits(
+  base: AnnualTaxLimits,
+  ctx: { readonly taxYear: number; readonly regime: TaxRegime; readonly clampedYear: number },
+  override: Partial<AnnualTaxLimits> | undefined,
+): AnnualTaxLimits {
+  const { taxYear, regime, clampedYear } = ctx;
   const regimePatch = regime === 'obbba' ? OBBBA_OVERRIDES.get(clampedYear) : undefined;
+  const merged = { ...base, ...regimePatch, ...override, taxYear };
   return {
-    ...base,
-    ...regimePatch,
-    ...override,
-    taxYear,
+    ...merged,
+    bonusRateBps: override?.bonusRateBps ?? defaultBonusRateBps(taxYear, regime, merged.bonusRateBps),
     luxuryAutoCaps: override?.luxuryAutoCaps ?? base.luxuryAutoCaps,
   };
+}
+
+/** Year-level default bonus rate before the per-asset acquisition-date split. */
+function defaultBonusRateBps(taxYear: number, regime: TaxRegime, tableRateBps: bigint): bigint {
+  if (taxYear > MAX_TABLE_YEAR) return regime === 'obbba' ? OBBBA_BONUS_BPS : ZERO_BONUS_BPS;
+  if (regime === 'obbba' && taxYear >= OBBBA_SPLIT_TAX_YEAR) return OBBBA_BONUS_BPS;
+  return tableRateBps;
+}
+
+/** TCJA §168(k) phase-down by placed-in-service year (2025: 40%, 2026: 20%, 2027+: 0%). */
+export function tcjaPhaseDownBonusBps(taxYear: number): bigint {
+  if (taxYear >= TCJA_ZERO_BONUS_YEAR) return ZERO_BONUS_BPS;
+  if (taxYear === TCJA_2026_YEAR) return TCJA_2026_BONUS_BPS;
+  if (taxYear === TCJA_2025_YEAR) return TCJA_2025_BONUS_BPS;
+  return getAnnualTaxLimits(taxYear, 'tcja').bonusRateBps;
 }
 
 /**
  * Resolve the §168(k) bonus rate for one asset.
  * Precedence (CPA REVIEW ITEM: P.L. 119-21 §70301 / IRS Notice 2026-11):
- * 1. Explicit portfolio `regime: 'tcja'` keeps TCJA rates for legacy / what-if runs.
- * 2. When `acquisitionDate` is present under OBBBA, that date controls TY2025:
- *    acquired on/before 2025-01-19 -> 40% TCJA bonus; acquired after 2025-01-19
- *    AND placed in service after 2025-01-19 -> 100% OBBBA bonus.
+ * 1. Explicit portfolio `regime: 'tcja'` keeps TCJA phase-down rates.
+ * 2. When `acquisitionDate` is present under OBBBA:
+ *    acquired after 2025-01-19 AND placed in service after 2025-01-19 -> 100% bonus;
+ *    acquired on/before 2025-01-19 -> TCJA phase-down by placed-in-service year
+ *    (2025: 40%, 2026: 20%, 2027+: 0%).
  * 3. When `acquisitionDate` is omitted in TY2025, default conservatively to
- *    pre-Jan-19 TCJA 40% (`4000` bps). OBBBA 100% requires an explicit
- *    `acquisitionDate` after 2025-01-19. Explicit `regime: 'tcja'` remains 40%.
+ *    pre-Jan-19 TCJA 40% (`4000` bps). TY2026+ omitted dates keep the OBBBA
+ *    default so legacy callers do not break.
  */
 export function resolveBonusRateBps(
   taxYear: number,
@@ -167,15 +196,22 @@ export function resolveBonusRateBps(
   acquisitionDate: string | undefined,
   placedInServiceDate: string,
 ): bigint {
-  if (regime === 'tcja' || taxYear !== OBBBA_SPLIT_TAX_YEAR) {
-    return getAnnualTaxLimits(taxYear, regime).bonusRateBps;
-  }
-  if (acquisitionDate === undefined) return TCJA_2025_BONUS_BPS;
+  if (regime === 'tcja') return tcjaPhaseDownBonusBps(taxYear);
+  if (acquisitionDate === undefined) return omittedAcquisitionBonusBps(taxYear);
   parseIsoDate(acquisitionDate);
   parseIsoDate(placedInServiceDate);
-  if (compareIsoDates(acquisitionDate, OBBBA_ACQUISITION_CUTOFF) <= 0) return TCJA_2025_BONUS_BPS;
-  if (compareIsoDates(placedInServiceDate, OBBBA_ACQUISITION_CUTOFF) > 0) return OBBBA_BONUS_BPS;
-  return TCJA_2025_BONUS_BPS;
+  if (qualifiesForObbbaBonus(acquisitionDate, placedInServiceDate)) return OBBBA_BONUS_BPS;
+  return tcjaPhaseDownBonusBps(taxYear);
+}
+
+function omittedAcquisitionBonusBps(taxYear: number): bigint {
+  if (taxYear === OBBBA_SPLIT_TAX_YEAR) return TCJA_2025_BONUS_BPS;
+  return getAnnualTaxLimits(taxYear, 'obbba').bonusRateBps;
+}
+
+function qualifiesForObbbaBonus(acquisitionDate: string, placedInServiceDate: string): boolean {
+  if (compareIsoDates(acquisitionDate, OBBBA_ACQUISITION_CUTOFF) <= 0) return false;
+  return compareIsoDates(placedInServiceDate, OBBBA_ACQUISITION_CUTOFF) > 0;
 }
 
 /** True when TY2025 OBBBA bonus needs an explicit acquisitionDate. */
@@ -184,6 +220,14 @@ export function isMissingTy2025AcquisitionDate(
   acquisitionDate: string | undefined,
 ): boolean {
   return taxYear === OBBBA_SPLIT_TAX_YEAR && acquisitionDate === undefined;
+}
+
+/** True when a post-2025 OBBBA year omitted acquisitionDate (legacy default still applies). */
+export function isMissingPostTy2025AcquisitionDate(
+  taxYear: number,
+  acquisitionDate: string | undefined,
+): boolean {
+  return taxYear > OBBBA_SPLIT_TAX_YEAR && acquisitionDate === undefined;
 }
 
 /** Conservative TY2025 TCJA bonus rate used when acquisitionDate is omitted. */
