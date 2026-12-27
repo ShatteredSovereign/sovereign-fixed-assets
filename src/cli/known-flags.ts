@@ -15,7 +15,7 @@ const COMMAND_FLAGS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['exchange-1031', flagSet(['dir', 'json', 'id', 'replacement-id', 'replacement-name', 'date', 'fmv', 'boot-received', 'boot-paid'])],
   ['form-4562', flagSet(['dir', 'json', 'year'])],
   ['form-4797', flagSet(['dir', 'json', 'year'])],
-  ['gl-export', flagSet(['dir', 'year', 'book'])],
+  ['gl-export', flagSet(['dir', 'year', 'book', 'depreciation-account', 'accum-depr-account'])],
   ['import-csv', flagSet(['dir', 'json', 'file', 'format'])],
   ['export-csv', flagSet(['dir', 'out'])],
   ['ui', flagSet(['dir', 'port', 'year', 'host', 'open', 'public-key-file'])],

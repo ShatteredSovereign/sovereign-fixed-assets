@@ -110,7 +110,7 @@ describe('QuickBooks Fixed Asset List CSV importer', () => {
         assert.ok(home.includes('QuickBooks Fixed Asset List'));
         const imported = await fetch(ui.url + '/api/import-csv', {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-sovereign-csrf': ui.csrfToken },
           body: JSON.stringify({
             format: 'quickbooks-csv',
             csv: [QB_HEADER, 'Chair,Mesh,2025-05-01,400.00,Furniture,0,,,Furniture,7,SL'].join('\n'),
@@ -121,7 +121,7 @@ describe('QuickBooks Fixed Asset List CSV importer', () => {
         assert.equal(body.imported, 1);
         const bad = await fetch(ui.url + '/api/import-csv', {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-sovereign-csrf': ui.csrfToken },
           body: JSON.stringify({ csv: '' }),
         });
         assert.equal(bad.status, 400);

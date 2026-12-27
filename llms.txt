@@ -7,7 +7,7 @@
 - `createStandaloneContext`, `createFixedAssetsModuleAdapter`, `FixedAssetsStore`
 - `runPortfolioDepreciation`, `projectPortfolioDepreciation`, `evaluateMidQuarterTest`
 - `calculateDisposal`, `computeExchange1031`
-- `generateForm4562`, `generateForm4797`, `buildGlSyncBatch`
+- `generateForm4562`, `generateForm4797`, `buildGlSyncBatch` (defaults `6800` Depreciation Expense / `1510` Accumulated Depreciation)
 - `listClientAssetBooks`, `listClientYears`, `snapshotClientYear`, `rolloverClientYear`, `exportClientArchive`, `verifyClientArchive`
 - `importAssetsFromCsv`, `importQuickBooksFixedAssetCsv`, `exportAssetsToCsv`
 - `readEntityProfile`, `writeEntityProfile`, `openWorkspaceContext`

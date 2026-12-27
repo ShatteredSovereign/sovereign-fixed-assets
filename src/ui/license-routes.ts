@@ -10,7 +10,7 @@ import {
   getActiveLicenseStatus,
   type ActiveLicenseStatus,
 } from '../support/license-store.ts';
-import { csrfFromRequest, csrfTokensMatch, isSameOriginRequest } from './csrf.ts';
+import { csrfFromRequest, mutationCsrfDenied } from './csrf.ts';
 import { readBody, sendJson } from './http-io.ts';
 
 const HTTP_OK = 200;
@@ -50,9 +50,7 @@ function submittedCsrf(req: IncomingMessage, body: LicenseActivateBody): string 
 }
 
 function rejectCsrf(req: IncomingMessage, ctx: LicenseRouteContext, body: LicenseActivateBody): string | null {
-  if (!isSameOriginRequest(req, ctx.origin)) return 'Forbidden: cross-origin request blocked';
-  if (!csrfTokensMatch(ctx.csrfToken, submittedCsrf(req, body))) return 'Forbidden: missing or invalid CSRF token';
-  return null;
+  return mutationCsrfDenied(req, ctx.origin, ctx.csrfToken, submittedCsrf(req, body));
 }
 
 /** GET `/api/license`: current PII-free activation status. */

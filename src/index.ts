@@ -98,9 +98,15 @@ export { buildForm4562PartI, type Form4562PartI, type Form4562PartIOptions } fro
 export { generateForm4797, type Form4797Workpaper } from './reports/form-4797.ts';
 export {
   buildGlSyncBatch,
+  DEFAULT_ACCUM_DEPRECIATION,
+  DEFAULT_DEPRECIATION_EXPENSE,
+  resolveGlAccount,
+  type GlAccountRef,
   type GlJournalEntry,
   type GlJournalLine,
+  type GlSyncAccountOverrides,
   type GlSyncBatch,
+  type GlSyncBatchOptions,
 } from './reports/gl-sync.ts';
 export { exportAssetsToCsv, importAssetsFromCsv, importAssetsFromCsvDetailed, type CsvImportDetailedResult, type CsvImportFormat } from './reports/csv-migration.ts';
 export { importQuickBooksFixedAssetCsv, type QuickBooksImportResult, type QuickBooksImportWarning } from './reports/quickbooks-csv.ts';

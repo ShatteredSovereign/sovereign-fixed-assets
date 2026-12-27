@@ -270,8 +270,12 @@ describe('Adversarial & Edge-Case Coverage', () => {
       // URL-encoded form POST redirect
       const formRes = await fetch(server.url + '/api/assets', {
         method: 'POST',
-        headers: { 'content-type': 'application/x-www-form-urlencoded' },
-        body: 'id=FORM-1&name=Scanner&placedInServiceDate=2025-03-01&cost=800&propertyClass=5&sec179=0',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          origin: 'null',
+          'sec-fetch-site': 'same-origin',
+        },
+        body: `csrf=${server.csrfToken}&id=FORM-1&name=Scanner&placedInServiceDate=2025-03-01&cost=800&propertyClass=5&sec179=0`,
         redirect: 'manual',
       });
       assert.equal(formRes.status, 303);
@@ -279,7 +283,7 @@ describe('Adversarial & Edge-Case Coverage', () => {
       // Invalid JSON triggers 400/500 error handler
       const badPost = await fetch(server.url + '/api/assets', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', 'x-sovereign-csrf': server.csrfToken },
         body: JSON.stringify({ id: '', name: '', placedInServiceDate: 'bad', cost: '0' }),
       });
       assert.equal(badPost.status, 400);

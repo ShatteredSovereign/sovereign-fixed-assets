@@ -27,6 +27,7 @@ const JUMP_TARGETS: readonly JumpTarget[] = [
   { id: 'forms', label: 'Form 4562 / 4797 Summary', keywords: '4562 4797 recapture 1231' },
   { id: 'asset-register', label: 'Asset Register', keywords: 'add asset quick register' },
   { id: 'csv-import', label: 'Import CSV', keywords: 'quickbooks csv import upload drop' },
+  { id: 'gl-export', label: 'GL Export', keywords: 'gl export journal depreciation 6800 1510' },
   { id: 'license-updates', label: 'License & Updates', keywords: 'license sov1 activate seats updates' },
 ];
 

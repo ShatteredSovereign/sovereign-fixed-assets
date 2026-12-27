@@ -154,7 +154,7 @@ describe('Local Web UI Server', () => {
 
       const postRes = await fetch(ui.url + '/api/assets', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', 'x-sovereign-csrf': ui.csrfToken },
         body: JSON.stringify({
           id: 'UI-1', name: 'Workstation', placedInServiceDate: '2025-02-15',
           cost: '5000.00', propertyClass: '5', sec179: '0',

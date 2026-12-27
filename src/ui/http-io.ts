@@ -9,6 +9,8 @@ import { FixedAssetError } from '../core/errors.ts';
 import { parseMoneyToCents } from '../core/money.ts';
 import type { AssetRecord, PropertyClass } from '../engine/types.ts';
 import type { createFixedAssetsModuleAdapter } from '../module/contract.ts';
+import { csrfFromBody, mutationCsrfDenied } from './csrf.ts';
+import { importCsvFromUiBody } from './import-api.ts';
 
 /** Shared adapter type for UI request handlers. */
 export type UiAdapter = ReturnType<typeof createFixedAssetsModuleAdapter>;
@@ -17,8 +19,15 @@ const MAX_BODY_BYTES = 1024 * 1024;
 const HTTP_OK = 200;
 const HTTP_CREATED = 201;
 const HTTP_SEE_OTHER = 303;
+const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
 const ICON_CACHE_SECONDS = 3600;
+
+/** CSRF and origin context for local UI mutations. */
+export interface UiMutationContext {
+  readonly csrfToken: string;
+  readonly origin: string;
+}
 
 /** Read a request body, failing closed above the 1 MiB cap. */
 export function readBody(req: IncomingMessage): Promise<string> {
@@ -74,8 +83,14 @@ export async function handleAddAssetPost(
   req: IncomingMessage,
   res: ServerResponse,
   adapter: UiAdapter,
+  mutation: UiMutationContext,
 ): Promise<void> {
   const raw = await readBody(req);
+  const denied = mutationCsrfDenied(req, mutation.origin, mutation.csrfToken, csrfFromBody(raw, req.headers['content-type']));
+  if (denied !== null) {
+    sendJson(res, HTTP_FORBIDDEN, { error: denied });
+    return;
+  }
   const isJson = (req.headers['content-type'] ?? '').includes('application/json');
   const fields = isJson
     ? (JSON.parse(raw) as Record<string, string>)
@@ -110,4 +125,20 @@ function assetFromFields(fields: Readonly<Record<string, string>>): AssetRecord 
 
 function fieldOf(fields: Readonly<Record<string, string>>, key: string, fallback = ''): string {
   return (fields[key] ?? fallback).trim();
+}
+
+/** Import a CSV payload after CSRF and same-origin checks. */
+export async function handleImportCsvPost(
+  req: IncomingMessage,
+  res: ServerResponse,
+  adapter: UiAdapter,
+  mutation: UiMutationContext,
+): Promise<void> {
+  const raw = await readBody(req);
+  const denied = mutationCsrfDenied(req, mutation.origin, mutation.csrfToken, csrfFromBody(raw, req.headers['content-type']));
+  if (denied !== null) {
+    sendJson(res, HTTP_FORBIDDEN, { error: denied });
+    return;
+  }
+  sendJson(res, HTTP_CREATED, importCsvFromUiBody(raw, adapter.store, adapter.context));
 }

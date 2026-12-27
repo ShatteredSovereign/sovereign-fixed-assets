@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `sfa gl-export` now defaults to sovereign-accounting COA accounts `6800` Depreciation Expense (debit) and `1510` Accumulated Depreciation (credit). Optional `--depreciation-account <code|name>` and `--accum-depr-account <code|name>` override those defaults for custom charts of accounts. The local UI GL Export card accepts the same overrides.
+- Local loopback UI POST forms accept Chrome `Origin: null` caused by `Referrer-Policy: no-referrer` when `Sec-Fetch-Site: same-origin` or a matching Referer is present, still requiring the CSRF token.
 - Embedded Infinite Systems LLC production Ed25519 license public key (`EMBEDDED_LICENSE_PUBLIC_KEY`) as the default offline verifier. `--public-key-file` and `SOVEREIGN_LICENSE_PUBLIC_KEY` still override it for tests and air-gapped custom keys. Raw 32-byte keys convert to SPKI with Node `node:crypto` only.
 - Zero-config offline `sfa license status`, `sfa license activate <key-or-file>`, and `sfa license deactivate`. Activation persists a PII-free `license-activation.json` (verified `SOV1` token plus tier, seats, modules, updatesUntil, issuedAt, activatedAt). Buyer email, TIN, SSN, and private keys are never stored.
 - Local loopback UI License & Updates panel with CSRF-protected `GET`/`POST`/`DELETE /api/license`. Activation stays offline against the embedded public key (or override). No phone-home and no external CDN calls.
