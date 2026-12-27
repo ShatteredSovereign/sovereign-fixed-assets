@@ -12,3 +12,4 @@
 - `importAssetsFromCsv`, `importQuickBooksFixedAssetCsv`, `exportAssetsToCsv`
 - `readEntityProfile`, `writeEntityProfile`, `openWorkspaceContext`
 - `startFixedAssetsUiServer`, `runCli`
+- `EMBEDDED_LICENSE_PUBLIC_KEY`, `activateLicenseKey`, `getActiveLicenseStatus`, `deactivateLicenseKey`

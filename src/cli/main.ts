@@ -20,7 +20,7 @@ import {
   toJson,
   type FlagMap,
 } from './commands.ts';
-import { closeActiveUiServer, cmdExportCsv, cmdImportCsv, cmdUi } from './workspace-commands.ts';
+import { closeActiveUiServer, cmdExportCsv, cmdImportCsv, cmdUi, LICENSE_HELP, runLicenseFromCli } from './workspace-commands.ts';
 import { buildFeedbackDraft, formatFeedbackText } from './feedback.ts';
 import { assertKnownCliFlags } from './known-flags.ts';
 import { processTerminalFacts, showStarLinks, STAR_LINKS_HELP, type TerminalFacts } from './star-links.ts';
@@ -37,6 +37,7 @@ export interface CliIo {
   readonly holdUi?: boolean;
   readonly openUrl?: (url: string) => void | Promise<void>;
   readonly holdUntilStop?: () => Promise<void>;
+  readonly readStdin?: () => Promise<string>;
 }
 
 const HELP_TEXT = `sovereign-fixed-assets (sfa) ${TOOL_VERSION} — deterministic multi-book fixed-asset & MACRS depreciation engine.
@@ -55,6 +56,7 @@ Usage:
   sfa import-csv --file <path> [--format auto|sovereign|asset-keeper|fixed-assets-cs|quickbooks-csv] [--dir <path>] [--json]
   sfa export-csv [--out <path>] [--dir <path>]
   sfa ui [--host 127.0.0.1] [--port 4562] [--open] [--year <YYYY>] [--dir <path>]
+${LICENSE_HELP}
   sfa check-update [--json]
   sfa update [--json]
   sfa feedback [--type bug|feature] [--title <text>] [--summary <text>] [--json]
@@ -112,7 +114,7 @@ async function runCliInner(argv: readonly string[], io: CliIo): Promise<number> 
     io.stdout(HELP_TEXT + (showStarLinks(facts) ? STAR_LINKS_HELP : '') + '\n');
     return 0;
   }
-  const metaOut = trySupportOrBillingCommand(argv, { appSlug: 'fixed-assets', taxPackVersion: '2026.1' });
+  const metaOut = trySupportOrBillingCommand(argv, { appSlug: 'fixed-assets', taxPackVersion: '2026.1', env: facts.env });
   if (metaOut !== null) {
     io.stdout(`${metaOut}\n`);
     return 0;
@@ -173,6 +175,7 @@ async function dispatchCommand(
   io: CliIo,
 ): Promise<number> {
   assertKnownCliFlags(cmd, flags);
+  if (cmd === 'license') return await runLicenseFromCli(flags, facts, io);
   return await executeCommand(cmd, flags, facts, io);
 }
 

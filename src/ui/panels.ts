@@ -115,4 +115,7 @@ export const FIXED_ASSETS_EXTRA_CSS = [
   'form.inline{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;}',
   'input,select{background:var(--bg-canvas);color:var(--ink);border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-size:.82rem;font-family:inherit;}',
   'button[type="submit"]{background:var(--accent);color:var(--bg-canvas);border-color:var(--accent);font-weight:600;}',
+  '.hint.err{color:var(--danger);}',
+  '#license-activate-form{display:grid;gap:10px;margin-top:12px;}',
+  '#license-key{width:100%;}',
 ].join('\n');

@@ -9,6 +9,7 @@
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveBuildSha } from './build-sha.ts';
+import { resolveLicensePublicKey } from './license-public-key.ts';
 import { verifyLicenseEntitlement } from './licensing.ts';
 import type { EntitlementTier, LicenseType } from './licensing.ts';
 import type { LicenseEntitlement } from './license-payload.ts';
@@ -63,8 +64,8 @@ function nonEmpty(value: string | undefined): value is string {
 
 function resolveEntitlement(options: SupportInfoOptions): LicenseEntitlement | null {
   const key = options.licenseKey;
-  const publicKey = options.publicKey;
-  if (!nonEmpty(key) || !nonEmpty(publicKey)) return null;
+  const publicKey = nonEmpty(options.publicKey) ? options.publicKey.trim() : resolveLicensePublicKey();
+  if (!nonEmpty(key) || publicKey === null || publicKey === '') return null;
   const result = verifyLicenseEntitlement(key, publicKey);
   return result.ok ? result.entitlement : null;
 }

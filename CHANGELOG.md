@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Embedded Infinite Systems LLC production Ed25519 license public key (`EMBEDDED_LICENSE_PUBLIC_KEY`) as the default offline verifier. `--public-key-file` and `SOVEREIGN_LICENSE_PUBLIC_KEY` still override it for tests and air-gapped custom keys. Raw 32-byte keys convert to SPKI with Node `node:crypto` only.
+- Zero-config offline `sfa license status`, `sfa license activate <key-or-file>`, and `sfa license deactivate`. Activation persists a PII-free `license-activation.json` (verified `SOV1` token plus tier, seats, modules, updatesUntil, issuedAt, activatedAt). Buyer email, TIN, SSN, and private keys are never stored.
+- Local loopback UI License & Updates panel with CSRF-protected `GET`/`POST`/`DELETE /api/license`. Activation stays offline against the embedded public key (or override). No phone-home and no external CDN calls.
 - Node.js engines aligned to `>=22.12.0` so Node 22 LTS installs no longer emit `EBADENGINE` against a Node 24 floor. Test scripts pass `--experimental-strip-types` so `npm test` and `npm run test:coverage` run TypeScript sources on Node 22.12.
 - Shared workspace `entity-profile.json` (`sovereign.entity-profile.v1`) read/write with additive unknown-field preservation. Opening a workspace or running `sfa ui` auto-populates company name, entity type, fiscal year start, and state.
 - QuickBooks Desktop/Online Fixed Asset List CSV importer (`quickbooks-csv`) in CLI and `sfa ui` drag-drop upload, with MACRS category mapping, review warnings on ambiguous rows, accumulated-depreciation tie-out, and fail-closed malformed dates / negative costs.

@@ -3,6 +3,9 @@
  * Ctrl+K quick-jump palette, and the replayable interactive tutorial markup.
  */
 import { escapeHtml, renderSovereignEmblemSvg } from './brand.ts';
+import { defaultLicenseView, LICENSE_CLIENT_SCRIPT, renderLicensePanelHtml, type DashboardLicenseView } from './license-panel.ts';
+
+export { defaultLicenseView, LICENSE_CLIENT_SCRIPT, renderLicensePanelHtml, type DashboardLicenseView };
 
 /** localStorage key recording that the fixed-assets tutorial was finished or skipped. */
 export const TUTORIAL_STORAGE_KEY = 'sov-fixed-assets-tutorial';
@@ -24,6 +27,7 @@ const JUMP_TARGETS: readonly JumpTarget[] = [
   { id: 'forms', label: 'Form 4562 / 4797 Summary', keywords: '4562 4797 recapture 1231' },
   { id: 'asset-register', label: 'Asset Register', keywords: 'add asset quick register' },
   { id: 'csv-import', label: 'Import CSV', keywords: 'quickbooks csv import upload drop' },
+  { id: 'license-updates', label: 'License & Updates', keywords: 'license sov1 activate seats updates' },
 ];
 
 interface TutorialStep {
