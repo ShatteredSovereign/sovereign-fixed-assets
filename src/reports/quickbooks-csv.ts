@@ -27,7 +27,7 @@ import {
 export interface QuickBooksImportWarning {
   readonly row: number;
   readonly assetId: string;
-  readonly code: 'LOW_CONFIDENCE_CATEGORY' | 'ACCUM_TIEOUT' | 'DISPOSED_MISSING_PRICE';
+  readonly code: 'LOW_CONFIDENCE_CATEGORY' | 'ACCUM_TIEOUT' | 'DISPOSED_MISSING_PRICE' | 'ZERO_BUSINESS_USE';
   readonly message: string;
 }
 
@@ -87,7 +87,7 @@ function parseQbAsset(
   assertAccumNotOverCost(accum, costCents, rowIndex);
   const disposal = parseDisposal(row, cols, rowIndex, date);
   const businessUseBps = parseBusinessUseBps(cellAt(row, cols.businessUse), rowIndex);
-  const warnings = collectRowWarnings(mapping, disposal, rowIndex, id);
+  const warnings = collectRowWarnings({ mapping, disposal, rowIndex, id, businessUseBps });
   return { asset: buildAsset(row, cols, { id, name, date, costCents, mapping, method, accum, disposal, businessUseBps }), warnings };
 }
 
@@ -128,27 +128,36 @@ function buildAsset(
   };
 }
 
-function collectRowWarnings(
-  mapping: ReturnType<typeof mapQuickBooksCategory>,
-  disposal: DisposalEvent | undefined,
-  rowIndex: number,
-  id: string,
-): QuickBooksImportWarning[] {
+function collectRowWarnings(input: {
+  readonly mapping: ReturnType<typeof mapQuickBooksCategory>;
+  readonly disposal: DisposalEvent | undefined;
+  readonly rowIndex: number;
+  readonly id: string;
+  readonly businessUseBps: bigint;
+}): QuickBooksImportWarning[] {
   const warnings: QuickBooksImportWarning[] = [];
-  if (mapping.confidence === 'low') {
+  if (input.mapping.confidence === 'low') {
     warnings.push({
-      row: rowIndex + 1,
-      assetId: id,
+      row: input.rowIndex + 1,
+      assetId: input.id,
       code: 'LOW_CONFIDENCE_CATEGORY',
-      message: mapping.reason,
+      message: input.mapping.reason,
     });
   }
-  if (disposal !== undefined && disposal.proceedsCents === 0n) {
+  if (input.disposal !== undefined && input.disposal.proceedsCents === 0n) {
     warnings.push({
-      row: rowIndex + 1,
-      assetId: id,
+      row: input.rowIndex + 1,
+      assetId: input.id,
       code: 'DISPOSED_MISSING_PRICE',
       message: 'Disposal date present without a sale price; proceeds defaulted to $0.00 for review',
+    });
+  }
+  if (input.businessUseBps === 0n) {
+    warnings.push({
+      row: input.rowIndex + 1,
+      assetId: input.id,
+      code: 'ZERO_BUSINESS_USE',
+      message: '0% business use; imported as a non-business personal asset with $0.00 depreciable basis',
     });
   }
   return warnings;

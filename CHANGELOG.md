@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Node.js engines aligned to `>=22.12.0` so Node 22 LTS installs no longer emit `EBADENGINE` against a Node 24 floor. Test scripts pass `--experimental-strip-types` so `npm test` and `npm run test:coverage` run TypeScript sources on Node 22.12.
 - Shared workspace `entity-profile.json` (`sovereign.entity-profile.v1`) read/write with additive unknown-field preservation. Opening a workspace or running `sfa ui` auto-populates company name, entity type, fiscal year start, and state.
 - QuickBooks Desktop/Online Fixed Asset List CSV importer (`quickbooks-csv`) in CLI and `sfa ui` drag-drop upload, with MACRS category mapping, review warnings on ambiguous rows, accumulated-depreciation tie-out, and fail-closed malformed dates / negative costs.
 - Detached `sfa ui` launcher: `--host 127.0.0.1` (loopback-only), `--port`, `--open`, and no exit on stdin EOF when started without a TTY.
@@ -12,7 +13,8 @@
 
 ### Fixed
 
-- QuickBooks Fixed Asset List CSV import now parses business-use percentage from `Business Use %`, `Business %`, `Bus Use %`, and `Business Use` (accepting `75%`, `75`, and `0.75`). Values must satisfy `0 < pct <= 100`; omitted or blank cells still default to 100%. Sub-100% business use now flows into depreciable basis and §280F passenger-auto caps.
+- QuickBooks Fixed Asset List CSV import now parses business-use percentage from `Business Use %`, `Business %`, `Bus Use %`, and `Business Use` (accepting `75%`, `75`, `0.75`, and `0%`). Values must satisfy `0 <= pct <= 100`; omitted or blank cells still default to 100%. A `0%` row imports as a non-business personal asset with `$0.00` depreciable basis and a row-level `ZERO_BUSINESS_USE` warning, while `<0%` and `>100%` still fail closed. Sub-100% business use now flows into depreciable basis and §280F passenger-auto caps.
+- Shared `entity-profile.json` reader accepts cross-suite aliases: structured object or plain-string `address`, `entityType` tokens (`llc`, `llc-single`/`llc_single`, `llc-multi`/`llc_multi`, `s-corp`/`s_corp`, `c-corp`/`c_corp`, `sole-prop`/`sole_prop`, `partnership`), optional `companyId`, and additive unknown fields. Fail-closed identity/EIN checks and `**-***XXXX` EIN masking stay in place.
 - `parseMoneyToCents` accepts accounting parenthesized amounts such as `($0.00)` (normalized to `0`) and `($1,234.56)` (negative cents). Negative parenthesized amounts remain rejected wherever a non-negative cost is required.
 - Shared `entity-profile.json` now requires `legalName` and `entityType`, accepts an EIN only as `XX-XXXXXXX` or 9 digits when provided, and fails closed on missing required fields or malformed EINs. Summary and error output mask EINs to last-4 (`**-***XXXX`) so raw EINs are never exposed.
 - Luxury passenger automobiles that claim 100% bonus depreciation and hit the §280F first-year ceiling now recover unrecovered basis in later recovery years under the Rev. Proc. 2019-13 safe harbor, then continue at the Year 4+ §280F ceiling after the recovery period until business-use basis is fully recovered.

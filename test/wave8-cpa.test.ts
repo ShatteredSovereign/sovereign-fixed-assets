@@ -79,21 +79,29 @@ describe('Wave 8 P1 — QuickBooks CSV business-use percentage', () => {
     assert.equal(row.totalCurrentDepreciationCents, 1_624_000n);
   });
 
-  it('fails closed on 0%, negative, >100, and malformed business-use cells', () => {
-    assert.throws(() => parseBusinessUseBps('0', 0), FixedAssetError);
-    assert.throws(() => parseBusinessUseBps('0%', 0), FixedAssetError);
+  it('accepts 0% business use and fails closed on negative, >100, and malformed cells', () => {
+    assert.equal(parseBusinessUseBps('0', 0), 0n);
+    assert.equal(parseBusinessUseBps('0%', 0), 0n);
+    assert.equal(parseBusinessUseBps('80%', 0), 8_000n);
+    assert.equal(parseBusinessUseBps('0.8', 0), 8_000n);
+    assert.equal(parseBusinessUseBps('80', 0), 8_000n);
     assert.throws(() => parseBusinessUseBps('-5', 0), FixedAssetError);
+    assert.throws(() => parseBusinessUseBps('-10%', 0), FixedAssetError);
     assert.throws(() => parseBusinessUseBps('100.01', 0), FixedAssetError);
     assert.throws(() => parseBusinessUseBps('101', 0), FixedAssetError);
+    assert.throws(() => parseBusinessUseBps('150%', 0), FixedAssetError);
     assert.throws(() => parseBusinessUseBps('abc', 0), FixedAssetError);
     assert.throws(() => parseBusinessUseBps('75.123', 0), FixedAssetError);
     assert.throws(() => parseBusinessUseBps('0.12345', 0), FixedAssetError);
+    const zero = importQuickBooksFixedAssetCsv([QB_BIZ_HEADER, 'X,2026-03-01,100,Machinery,7,MACRS,0'].join('\n'));
+    assert.equal(zero.assets[0]?.businessUseBps, 0n);
+    assert.ok(zero.warnings.some((w) => w.code === 'ZERO_BUSINESS_USE'));
     assert.throws(
-      () => importQuickBooksFixedAssetCsv([QB_BIZ_HEADER, 'X,2026-03-01,100,Machinery,7,MACRS,0'].join('\n')),
+      () => importQuickBooksFixedAssetCsv([QB_BIZ_HEADER, 'X,2026-03-01,100,Machinery,7,MACRS,150%'].join('\n')),
       FixedAssetError,
     );
     assert.throws(
-      () => importQuickBooksFixedAssetCsv([QB_BIZ_HEADER, 'X,2026-03-01,100,Machinery,7,MACRS,150%'].join('\n')),
+      () => importQuickBooksFixedAssetCsv([QB_BIZ_HEADER, 'X,2026-03-01,100,Machinery,7,MACRS,-10%'].join('\n')),
       FixedAssetError,
     );
   });

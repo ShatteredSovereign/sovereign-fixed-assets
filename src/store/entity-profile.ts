@@ -31,6 +31,14 @@ const KNOWN_KEYS = new Set([
 const EIN_DASHED = /^\d{2}-\d{7}$/;
 const EIN_DIGITS = /^\d{9}$/;
 
+/** Cross-suite entityType tokens mapped onto hyphenated canonical forms. */
+const ENTITY_TYPE_ALIASES: Readonly<Record<string, string>> = {
+  llc: 'llc', 'llc-single': 'llc-single', llc_single: 'llc-single',
+  'llc-multi': 'llc-multi', llc_multi: 'llc-multi', partnership: 'partnership',
+  's-corp': 's-corp', s_corp: 's-corp', 'c-corp': 'c-corp', c_corp: 'c-corp',
+  'sole-prop': 'sole-prop', sole_prop: 'sole-prop',
+};
+
 /** Parsed shared entity profile plus unknown fields retained for additive writes. */
 export interface EntityProfile {
   readonly schemaVersion: typeof ENTITY_PROFILE_SCHEMA;
@@ -84,9 +92,9 @@ export function parseEntityProfile(raw: unknown): EntityProfile {
     schemaVersion: ENTITY_PROFILE_SCHEMA,
     companyId: stringField(obj, 'companyId'),
     legalName: stringField(obj, 'legalName'),
-    entityType: stringField(obj, 'entityType'),
+    entityType: canonicalizeEntityType(stringField(obj, 'entityType')),
     ein: stringField(obj, 'ein'),
-    address: obj['address'] ?? '',
+    address: parseAddress(obj['address']),
     state: stringField(obj, 'state'),
     fiscalYearStart: stringField(obj, 'fiscalYearStart'),
     accountingBasis: stringField(obj, 'accountingBasis'),
@@ -120,8 +128,21 @@ export function formatEntityProfileSummary(profile: EntityProfile): string {
 
 function assertEntityProfile(profile: EntityProfile): EntityProfile {
   if (profile.legalName.length === 0) fail('STORAGE_CORRUPT', 'entity-profile.json legalName is required');
-  if (profile.entityType.length === 0) fail('STORAGE_CORRUPT', 'entity-profile.json entityType is required');
-  return { ...profile, ein: assertEin(profile.ein) };
+  const entityType = canonicalizeEntityType(profile.entityType);
+  if (entityType.length === 0) fail('STORAGE_CORRUPT', 'entity-profile.json entityType is required');
+  return { ...profile, entityType, address: parseAddress(profile.address), ein: assertEin(profile.ein) };
+}
+
+function canonicalizeEntityType(raw: string): string {
+  if (raw.length === 0) return '';
+  return ENTITY_TYPE_ALIASES[raw.toLowerCase()] ?? raw;
+}
+
+function parseAddress(value: unknown): unknown {
+  if (value === undefined || value === null) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'object' && !Array.isArray(value)) return value;
+  fail('STORAGE_CORRUPT', 'entity-profile.json address must be a string or object');
 }
 
 function assertEin(ein: string): string {
@@ -136,7 +157,7 @@ function mergeProfile(existing: EntityProfile | null, input: EntityProfileWriteI
     schemaVersion: ENTITY_PROFILE_SCHEMA,
     companyId: pickString(input.companyId, base.companyId),
     legalName: pickString(input.legalName, base.legalName),
-    entityType: pickString(input.entityType, base.entityType),
+    entityType: canonicalizeEntityType(pickString(input.entityType, base.entityType)),
     ein: pickString(input.ein, base.ein),
     address: input.address !== undefined ? input.address : base.address,
     state: pickString(input.state, base.state),
