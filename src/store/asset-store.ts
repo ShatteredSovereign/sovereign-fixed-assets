@@ -18,6 +18,7 @@ import { assertNonNegativeCents, BPS_ONE_HUNDRED } from '../core/money.ts';
 import {
   assertAcquisitionOnOrBeforePlacedInService,
   assertDisposalOnOrAfterPlacedInService,
+  assertListedPropertyType,
   assertSupportedMacrsClass,
   classifyShortTermRentalAsset,
   resolvedAcquisitionDate,
@@ -200,6 +201,7 @@ function validateAssetInput(asset: AssetRecord): void {
   const acquired = resolvedAcquisitionDate(asset);
   assertAcquisitionOnOrBeforePlacedInService(acquired, asset.placedInServiceDate, asset.id);
   assertSupportedMacrsClass(asset.propertyClass, asset.id);
+  assertListedPropertyType(asset.listedProperty, asset.id);
   assertNonNegativeCents(asset.costCents, 'cost');
   assertNonNegativeCents(asset.sec179RequestedCents, 'sec179Requested');
   assertNonNegativeCents(asset.gaap.salvageValueCents, 'salvageValue');

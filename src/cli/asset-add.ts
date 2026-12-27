@@ -2,10 +2,13 @@
  * CLI helpers that build an AssetRecord from `sfa add` flags.
  */
 import { parseMoneyToCents } from '../core/money.ts';
-import { parseMacrsClassInputDetailed } from '../engine/asset-validation.ts';
-import type { AssetCategory, AssetRecord, ListedPropertyType, PropertyClass } from '../engine/types.ts';
+import { parseListedPropertyInput, parseMacrsClassInputDetailed } from '../engine/asset-validation.ts';
+import type { AssetCategory, AssetRecord, PropertyClass } from '../engine/types.ts';
 
 type FlagMap = ReadonlyMap<string, string>;
+
+const RESIDENTIAL_CLASS = 27.5;
+const NONRESIDENTIAL_CLASS = 39;
 
 function flagStr(flags: FlagMap, key: string, fallback = ''): string {
   return flags.get(key) ?? fallback;
@@ -17,7 +20,7 @@ export function buildAssetFromAddFlags(flags: FlagMap): AssetRecord {
   const str = parsed.isShortTermRental || flagTrue(flags, 'short-term-rental');
   const propertyClass = str ? 39 : parsed.propertyClass;
   return {
-    ...addAssetIdentity(flags, str),
+    ...addAssetIdentity(flags, propertyClass, str),
     ...addAssetTaxFlags(flags, propertyClass, str),
     gaap: addAssetGaap(flags, propertyClass),
   };
@@ -25,13 +28,14 @@ export function buildAssetFromAddFlags(flags: FlagMap): AssetRecord {
 
 function addAssetIdentity(
   flags: FlagMap,
+  propertyClass: PropertyClass,
   str: boolean,
 ): Pick<AssetRecord, 'id' | 'name' | 'category' | 'placedInServiceDate' | 'costCents'> & Partial<AssetRecord> {
   const acquired = acquisitionDateFromFlags(flags);
   return {
     id: flagStr(flags, 'id'),
     name: flagStr(flags, 'name'),
-    category: flagStr(flags, 'category', str ? 'commercial-building' : 'machinery-equipment') as AssetCategory,
+    category: flagStr(flags, 'category', defaultCategoryForClass(propertyClass, str)) as AssetCategory,
     placedInServiceDate: flagStr(flags, 'date'),
     costCents: parseMoneyToCents(flagStr(flags, 'cost', '0')),
     ...(acquired !== undefined ? { acquisitionDate: acquired } : {}),
@@ -48,7 +52,7 @@ function addAssetTaxFlags(
     taxMethod: flagStr(flags, 'method') === 'macrs-ads' ? 'macrs-ads' : 'macrs-gds',
     sec179RequestedCents: parseMoneyToCents(flagStr(flags, 'sec179', '0')),
     bonusOptOut: flagTrue(flags, 'bonus-opt-out'),
-    listedProperty: flagStr(flags, 'listed', 'none') as ListedPropertyType,
+    listedProperty: parseListedPropertyInput(flagStr(flags, 'listed', 'none')),
     businessUseBps: parseMoneyToCents(flagStr(flags, 'biz-use', '100')),
     ...(str ? { isShortTermRental: true, assetClass: 'str-39' as const } : {}),
     ...(flagTrue(flags, 'de-minimis') ? { deMinimisSafeHarbor: true } : {}),
@@ -61,6 +65,12 @@ function addAssetGaap(flags: FlagMap, propertyClass: PropertyClass): AssetRecord
     usefulLifeYears: Number(flagStr(flags, 'gaap-life', String(Math.ceil(propertyClass)))),
     salvageValueCents: parseMoneyToCents(flagStr(flags, 'salvage', '0')),
   };
+}
+
+function defaultCategoryForClass(propertyClass: PropertyClass, str: boolean): AssetCategory {
+  if (str || propertyClass === NONRESIDENTIAL_CLASS) return 'commercial-building';
+  if (propertyClass === RESIDENTIAL_CLASS) return 'residential-building';
+  return 'machinery-equipment';
 }
 
 function acquisitionDateFromFlags(flags: FlagMap): string | undefined {

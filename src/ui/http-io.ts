@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { FixedAssetError } from '../core/errors.ts';
 import { parseMoneyToCents } from '../core/money.ts';
 import { parseMacrsClassInputDetailed } from '../engine/asset-validation.ts';
-import type { AssetRecord } from '../engine/types.ts';
+import type { AssetCategory, AssetRecord, PropertyClass } from '../engine/types.ts';
 import type { createFixedAssetsModuleAdapter } from '../module/contract.ts';
 import { csrfFromBody, mutationCsrfDenied } from './csrf.ts';
 import { importCsvFromUiBody } from './import-api.ts';
@@ -17,6 +17,8 @@ import { importCsvFromUiBody } from './import-api.ts';
 export type UiAdapter = ReturnType<typeof createFixedAssetsModuleAdapter>;
 
 const MAX_BODY_BYTES = 1024 * 1024;
+const RESIDENTIAL_CLASS = 27.5;
+const NONRESIDENTIAL_CLASS = 39;
 const HTTP_OK = 200;
 const HTTP_CREATED = 201;
 const HTTP_SEE_OTHER = 303;
@@ -112,7 +114,7 @@ function assetFromFields(fields: Readonly<Record<string, string>>): AssetRecord 
   return {
     id: fieldOf(fields, 'id'),
     name: fieldOf(fields, 'name'),
-    category: str ? 'commercial-building' : 'machinery-equipment',
+    category: uiCategoryForClass(parsed.propertyClass, str),
     placedInServiceDate: fieldOf(fields, 'placedInServiceDate'),
     costCents: parseMoneyToCents(fieldOf(fields, 'cost', '0')),
     propertyClass: parsed.propertyClass,
@@ -124,6 +126,12 @@ function assetFromFields(fields: Readonly<Record<string, string>>): AssetRecord 
     businessUseBps: 10_000n,
     gaap: { method: 'sl', usefulLifeYears: Math.ceil(parsed.propertyClass), salvageValueCents: 0n },
   };
+}
+
+function uiCategoryForClass(propertyClass: PropertyClass, str: boolean): AssetCategory {
+  if (str || propertyClass === NONRESIDENTIAL_CLASS) return 'commercial-building';
+  if (propertyClass === RESIDENTIAL_CLASS) return 'residential-building';
+  return 'machinery-equipment';
 }
 
 function fieldOf(fields: Readonly<Record<string, string>>, key: string, fallback = ''): string {

@@ -245,7 +245,7 @@ describe('De minimis safe harbor Treas. Reg. §1.263(a)-1(f)', () => {
       id: 'DM-OK', placedInServiceDate: '2025-03-01', costCents: 250_000n, propertyClass: 5, deMinimisSafeHarbor: true,
     });
     const run = runPortfolioDepreciation([ok], {
-      taxYear: 2025, book: 'federal-tax', deMinimisElection: true, taxpayerName: 'Acme LLC', taxpayerTin: '12-3456789', taxpayerAddress: '1 Main St',
+      taxYear: 2025, book: 'federal-tax', deMinimisElection: true, taxpayerName: 'Acme LLC', taxpayerTin: 'TINTEST01', taxpayerAddress: '1 Main St',
     });
     assert.equal(run.rows[0]?.deMinimisExpenseCents, 250_000n);
     assert.equal(run.rows[0]?.regularDepreciationCents, 0n);
@@ -329,7 +329,7 @@ describe('CLI and JSON output for the four CPA capabilities', () => {
 
       const human = await captureCli([
         'depreciate', '--dir', dir, '--year', '2025',
-        '--de-minimis-election', '--taxpayer-name', 'Acme LLC', '--tin', '12-3456789', '--address', '1 Main St',
+        '--de-minimis-election', '--taxpayer-name', 'Acme LLC', '--tin', 'TINTEST01', '--address', '1 Main St',
       ]);
       assert.equal(human.code, 0);
       assert.match(human.stdout, /Convention audit: applied=HY/);
@@ -340,7 +340,7 @@ describe('CLI and JSON output for the four CPA capabilities', () => {
 
       const json = await captureCli([
         'depreciate', '--dir', dir, '--year', '2025', '--json',
-        '--de-minimis-election', '--taxpayer-name', 'Acme LLC', '--tin', '12-3456789', '--address', '1 Main St',
+        '--de-minimis-election', '--taxpayer-name', 'Acme LLC', '--tin', 'TINTEST01', '--address', '1 Main St',
       ]);
       assert.equal(json.code, 0);
       const parsed = JSON.parse(json.stdout) as {

@@ -26,6 +26,16 @@ export function isFullyDisposedBefore(asset: AssetRecord, taxYear: number): bool
   return disposedYear !== null && taxYear > disposedYear && isFullDisposal(asset);
 }
 
+/**
+ * Treas. Reg. §1.168(d)-1(b)(3)(ii) / Pub. 946: property placed in service and
+ * fully disposed of in the same tax year takes no MACRS depreciation.
+ */
+export function isPlacedAndFullyDisposedInYear(asset: AssetRecord, taxYear: number): boolean {
+  if (!isFullDisposal(asset) || asset.disposal === undefined) return false;
+  if (parseIsoDate(asset.placedInServiceDate).year !== taxYear) return false;
+  return parseIsoDate(asset.disposal.disposedDate).year === taxYear;
+}
+
 /** Retained basis-point share after a partial disposal; 10_000n when none or still in the disposal year. */
 export function retainedBpsAfterYear(asset: AssetRecord, taxYear: number): bigint {
   const disposedYear = disposedYearOf(asset);

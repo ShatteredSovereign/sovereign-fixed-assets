@@ -267,4 +267,10 @@ export interface DisposalCalculation {
   readonly section1231GainLossCents: bigint;
   readonly sec1231GainCents: bigint;
   readonly ordinaryGainLossCents: bigint;
+  /** GAAP book accumulated depreciation allocated to the disposed portion. */
+  readonly gaapAccumulatedDeprCents: bigint;
+  /** GAAP book adjusted basis of the disposed portion. */
+  readonly gaapAdjustedBasisCents: bigint;
+  /** GAAP book realized gain (positive) or loss (negative) on disposal. */
+  readonly gaapRealizedGainLossCents: bigint;
 }

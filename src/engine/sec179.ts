@@ -6,6 +6,7 @@ import { parseIsoDate } from '../core/dates.ts';
 import { clampNonNegative, minBig, mulBps } from '../core/money.ts';
 import { getAnnualTaxLimits, type TaxRegime } from '../tax-tables/statutory-limits.ts';
 import { isRealPropertyClass } from './mid-quarter.ts';
+import { isPlacedAndFullyDisposedInYear } from './partial-disposal.ts';
 import type { AssetRecord, DepreciationRunOptions } from './types.ts';
 
 const HALF_USE_BPS = 5_000n;
@@ -95,6 +96,7 @@ function isSec179EligibleInYear(
   deMinimisIds: ReadonlySet<string>,
 ): boolean {
   if (deMinimisIds.has(asset.id)) return false;
+  if (isPlacedAndFullyDisposedInYear(asset, taxYear)) return false;
   if (isRealPropertyClass(asset.propertyClass)) return false;
   if (parseIsoDate(asset.placedInServiceDate).year !== taxYear) return false;
   return asset.businessUseBps > HALF_USE_BPS;

@@ -12,7 +12,7 @@ const COMMAND_FLAGS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['depreciate', flagSet(['dir', 'json', 'year', 'book', 'regime', 'taxable-income', 'de-minimis-election', 'afs', 'taxpayer-name', 'tin', 'address', 'bonus-opt-out-classes'])],
   ['project', flagSet(['dir', 'json', 'start', 'years', 'book'])],
   ['dispose', flagSet(['dir', 'json', 'id', 'date', 'proceeds', 'expenses', 'partial-pct'])],
-  ['exchange-1031', flagSet(['dir', 'json', 'id', 'replacement-id', 'replacement-name', 'date', 'fmv', 'boot-received', 'boot-paid'])],
+  ['exchange-1031', flagSet(['dir', 'json', 'id', 'replacement-id', 'replacement-name', 'replacement-category', 'date', 'fmv', 'boot-received', 'boot-paid'])],
   ['form-4562', flagSet(['dir', 'json', 'year', 'de-minimis-election', 'afs', 'taxpayer-name', 'tin', 'address', 'bonus-opt-out-classes'])],
   ['form-4797', flagSet(['dir', 'json', 'year'])],
   ['gl-export', flagSet(['dir', 'year', 'book', 'depreciation-account', 'accum-depr-account'])],

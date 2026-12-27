@@ -8,6 +8,7 @@
 import { parseIsoDate } from '../core/dates.ts';
 import type { TaxRegime } from '../tax-tables/statutory-limits.ts';
 import {
+  assertListedPropertyType,
   assertSupportedMacrsClass,
   classifyShortTermRentalAsset,
   isShortTermRentalAsset,
@@ -116,6 +117,7 @@ function applyClassBonusOptOut(asset: AssetRecord, options: DepreciationRunOptio
 function assertPortfolioMacrsClasses(assets: readonly AssetRecord[]): void {
   for (const asset of assets) {
     assertSupportedMacrsClass(asset.propertyClass, asset.id);
+    assertListedPropertyType(asset.listedProperty, asset.id);
   }
 }
 

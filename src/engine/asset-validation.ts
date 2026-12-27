@@ -5,7 +5,7 @@
  */
 import { compareIsoDates, parseIsoDate } from '../core/dates.ts';
 import { fail } from '../core/errors.ts';
-import type { PropertyClass } from './types.ts';
+import type { AssetCategory, ListedPropertyType, PropertyClass } from './types.ts';
 
 export {
   assertAcquisitionOnOrBeforePlacedInService,
@@ -59,6 +59,53 @@ export function parseMacrsClassInputDetailed(raw: string): ParsedMacrsClassInput
     fail('INVALID_INPUT', `Invalid MACRS property class "${raw}". Supported classes: ${SUPPORTED_MACRS_CLASS_LIST}, str-39.`);
   }
   return { propertyClass: assertSupportedMacrsClass(num), isShortTermRental: false };
+}
+
+const LISTED_PROPERTY_TYPES: readonly ListedPropertyType[] = [
+  'none', 'passenger-auto', 'heavy-suv', 'other-listed',
+];
+const LISTED_PROPERTY_SET: ReadonlySet<string> = new Set(LISTED_PROPERTY_TYPES);
+const LISTED_PROPERTY_LIST = LISTED_PROPERTY_TYPES.join(', ');
+
+/** True when value is a supported IRC §280F listed-property classification. */
+export function isListedPropertyType(value: unknown): value is ListedPropertyType {
+  return typeof value === 'string' && LISTED_PROPERTY_SET.has(value);
+}
+
+/** Parse a CLI `--listed` value, failing closed on unknown tokens such as `auto`. */
+export function parseListedPropertyInput(raw: string): ListedPropertyType {
+  const trimmed = raw.trim();
+  if (isListedPropertyType(trimmed)) return trimmed;
+  fail(
+    'INVALID_INPUT',
+    `Invalid listed property type "${raw}". Supported values: ${LISTED_PROPERTY_LIST}.`,
+  );
+}
+
+/** Fail closed unless value is a supported listed-property classification. */
+export function assertListedPropertyType(value: unknown, assetId?: string): ListedPropertyType {
+  if (isListedPropertyType(value)) return value;
+  fail(
+    'INVALID_INPUT',
+    `${assetLabel(assetId)}Invalid listed property type ${formatClassValue(value)}. Supported values: ${LISTED_PROPERTY_LIST}.`,
+  );
+}
+
+const ASSET_CATEGORIES: readonly AssetCategory[] = [
+  'computers', 'machinery-equipment', 'furniture-fixtures', 'vehicles',
+  'land-improvements', 'residential-building', 'commercial-building',
+  'leasehold-improvements', 'other',
+];
+const ASSET_CATEGORY_SET: ReadonlySet<string> = new Set(ASSET_CATEGORIES);
+const ASSET_CATEGORY_LIST = ASSET_CATEGORIES.join(', ');
+
+/** Fail closed unless value is a supported asset category. */
+export function assertAssetCategory(value: unknown, assetId?: string): AssetCategory {
+  if (typeof value === 'string' && ASSET_CATEGORY_SET.has(value)) return value as AssetCategory;
+  fail(
+    'INVALID_INPUT',
+    `${assetLabel(assetId)}Invalid asset category ${formatClassValue(value)}. Supported values: ${ASSET_CATEGORY_LIST}.`,
+  );
 }
 
 /** Fail closed when a disposal date precedes the asset placed-in-service date. */

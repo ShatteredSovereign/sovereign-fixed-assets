@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import {
   buildGlSyncBatch,
   FixedAssetsStore,
+  calculateDisposal,
   formatCents,
   generateForm4562,
   generateForm4797,
@@ -15,7 +16,7 @@ import {
   type GlSyncAccountOverrides,
   type TaxRegime,
 } from '../index.ts';
-import { assertDisposalOnOrAfterPlacedInService } from '../engine/asset-validation.ts';
+import { assertAssetCategory, assertDisposalOnOrAfterPlacedInService } from '../engine/asset-validation.ts';
 import { readEntityProfile } from '../store/entity-profile.ts';
 import { buildAssetFromAddFlags } from './asset-add.ts';
 import { depreciationElectionOptions, formatDepreciationSchedule } from './schedule-output.ts';
@@ -142,7 +143,13 @@ export function cmdDispose(flags: FlagMap): string {
     disposedPortionBps: parseMoneyToCents(flagStr(flags, 'partial-pct', '100')),
     reason: 'sale',
   });
-  return flags.has('json') ? toJson(updated) : `Recorded disposal for ${updated.id} on ${date}`;
+  const calc = calculateDisposal(store.listAssets(), id);
+  if (flags.has('json')) return toJson({ ...updated, disposalCalculation: calc });
+  return [
+    `Recorded disposal for ${updated.id} on ${date}`,
+    `Tax realized gain/loss: ${formatCents(calc.realizedGainLossCents)}`,
+    `GAAP realized gain/loss: ${formatCents(calc.gaapRealizedGainLossCents)}`,
+  ].join('\n');
 }
 
 /** Record an IRC §1031 real-property like-kind exchange. */
@@ -157,6 +164,9 @@ export function cmdExchange1031(flags: FlagMap): string {
     fairMarketValueReceivedCents: parseMoneyToCents(flagStr(flags, 'fmv', '0')),
     bootReceivedCents: parseMoneyToCents(flagStr(flags, 'boot-received', '0')),
     bootPaidCents: parseMoneyToCents(flagStr(flags, 'boot-paid', '0')),
+    ...(flags.has('replacement-category')
+      ? { replacementCategory: assertAssetCategory(flagStr(flags, 'replacement-category')) }
+      : {}),
   });
   return flags.has('json') ? toJson(res) : `Completed §1031 exchange into ${res.replacementAsset.id} (Carryover Basis: ${formatCents(res.summary.replacementCarryoverBasisCents)})`;
 }
@@ -179,7 +189,8 @@ export function cmdForm4797(flags: FlagMap): string {
   const year = Number(flagStr(flags, 'year', String(new Date().getUTCFullYear())));
   const wp = generateForm4797(store.listAssets(), year);
   if (flags.has('json')) return toJson(wp);
-  return `IRS Form 4797 (FY${year}) — Disposals: ${wp.disposals.length}, Part I §1231: ${formatCents(wp.partI.line7TotalSec1231GainLossCents)}, Part II Ordinary: ${formatCents(wp.partII.line17TotalOrdinaryGainLossCents)}`;
+  const gaapGainLoss = wp.disposals.reduce((sum, d) => sum + d.gaapRealizedGainLossCents, 0n);
+  return `IRS Form 4797 (FY${year}) — Disposals: ${wp.disposals.length}, Part I §1231: ${formatCents(wp.partI.line7TotalSec1231GainLossCents)}, Part II Ordinary: ${formatCents(wp.partII.line17TotalOrdinaryGainLossCents)}, GAAP gain/loss: ${formatCents(gaapGainLoss)}`;
 }
 
 /** Collect optional GL account overrides from CLI flags. */

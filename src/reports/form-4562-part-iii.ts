@@ -3,6 +3,7 @@
  * De minimis safe-harbor items are excluded from depreciable totals.
  */
 import { parseIsoDate } from '../core/dates.ts';
+import { isPlacedAndFullyDisposedInYear } from '../engine/partial-disposal.ts';
 import type { AssetRecord, AssetYearDepreciation, PropertyClass } from '../engine/types.ts';
 /** Form 4562 Part III Section B line entry (Lines 19a-19i). */
 export interface Form4562MacrsLine {
@@ -66,6 +67,7 @@ function classifyPartIIIRow(
   acc: PartIIIAcc,
 ): void {
   if (acc.deMinimisIds.has(a.id)) return;
+  if (isPlacedAndFullyDisposedInYear(a, taxYear)) return;
   if (parseIsoDate(a.placedInServiceDate).year < taxYear) {
     acc.priorYearMacrs += r.regularDepreciationCents;
     return;
