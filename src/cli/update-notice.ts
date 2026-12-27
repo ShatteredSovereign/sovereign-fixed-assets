@@ -4,7 +4,7 @@
 import { parseIsoDate } from '../core/dates.ts';
 
 /** Current CLI package version. */
-export const TOOL_VERSION = '0.1.0';
+export const TOOL_VERSION = '0.2.0';
 /** Release date baked into this build for offline age hints. */
 export const TOOL_RELEASE_DATE = '2026-12-25';
 /** Age threshold in whole days before showing the offline stderr hint. */

@@ -1,6 +1,6 @@
 {
   "name": "sovereign-fixed-assets",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Deterministic multi-book fixed-asset and IRS MACRS depreciation engine (Form 4562, Form 4797, Sec. 179, Bonus, §1031) — standalone CLI & local Web UI or bolted into sovereign-accounting. Built with Grok Build.",
   "license": "MIT",
   "author": "Tyler Tolbert <tyler@infinitesystems.org>",
