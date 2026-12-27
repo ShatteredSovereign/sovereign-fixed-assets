@@ -52,8 +52,9 @@ export function renderDashboardHtml(data: DashboardRenderInput): string {
     renderProjectionPanel(assets, context.taxYear),
     renderBookVsTaxPanel(assets, context.taxYear),
     renderFormsSummary(form4562, form4797),
-    renderAddAssetCard(context.activeSeatRole === 'read-only'),
+    renderAddAssetCard(context.activeSeatRole === 'read-only', data.license?.csrf ?? ''),
     renderImportCard(context.activeSeatRole === 'read-only'),
+    renderGlExportCard(),
     renderLicensePanelHtml(data.license ?? defaultLicenseView()),
     '</main>',
     renderOverlays(),
@@ -147,12 +148,23 @@ function renderFormsSummary(f4562: Form4562Workpaper, f4797: Form4797Workpaper):
     + '</div></section>';
 }
 
-function renderAddAssetCard(readOnly: boolean): string {
+function renderGlExportCard(): string {
+  return '<section class="panel" id="gl-export"><h2>GL Export</h2>'
+    + '<p class="hint">Defaults post depreciation to 6800 Depreciation Expense and 1510 Accumulated Depreciation. Override with a custom chart-of-accounts code or name.</p>'
+    + '<form class="inline" method="GET" action="/api/gl-sync" target="_blank">'
+    + '<input name="depreciationAccount" placeholder="Depreciation account (6800 or name)"/>'
+    + '<input name="accumDeprAccount" placeholder="Accum. depr. account (1510 or name)"/>'
+    + '<button type="submit">Export GL JSON</button>'
+    + '</form></section>';
+}
+
+function renderAddAssetCard(readOnly: boolean, csrf: string): string {
   if (readOnly) {
     return '<section class="panel" id="asset-register"><h2>Asset Register</h2><p class="muted">Read-only seat: asset mutations are disabled.</p></section>';
   }
   return '<section class="panel" id="asset-register"><h2>Quick Add Fixed Asset</h2>'
     + '<form class="inline" method="POST" action="/api/assets">'
+    + '<input type="hidden" name="csrf" value="' + escapeHtml(csrf) + '"/>'
     + '<input name="id" placeholder="Asset ID (e.g. FA-001)" required/>'
     + '<input name="name" placeholder="Asset Name" required/>'
     + '<input name="placedInServiceDate" placeholder="YYYY-MM-DD" required/>'

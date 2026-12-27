@@ -10,7 +10,7 @@ import { projectPortfolioDepreciation, runPortfolioDepreciation } from '../engin
 import type { BookType, PortfolioDepreciationResult } from '../engine/types.ts';
 import { generateForm4562, type Form4562Workpaper } from '../reports/form-4562.ts';
 import { generateForm4797, type Form4797Workpaper } from '../reports/form-4797.ts';
-import { buildGlSyncBatch, type GlSyncBatch } from '../reports/gl-sync.ts';
+import { buildGlSyncBatch, type GlSyncAccountOverrides, type GlSyncBatch } from '../reports/gl-sync.ts';
 import type { TaxRegime } from '../tax-tables/statutory-limits.ts';
 
 /** Canonical Sovereign Suite module contract identifier. */
@@ -112,7 +112,7 @@ export interface FixedAssetsModuleAdapter {
   project(years?: number, book?: BookType): readonly PortfolioDepreciationResult[];
   form4562(regime?: TaxRegime): Form4562Workpaper;
   form4797(regime?: TaxRegime): Form4797Workpaper;
-  exportGlBatch(book?: BookType, regime?: TaxRegime): GlSyncBatch;
+  exportGlBatch(book?: BookType, regime?: TaxRegime, accounts?: GlSyncAccountOverrides): GlSyncBatch;
 }
 
 /** Mount sovereign-fixed-assets against either a sovereign-accounting SuiteContextState or standalone context. */
@@ -144,8 +144,8 @@ export function createFixedAssetsModuleAdapter(
     form4797(regime: TaxRegime = 'obbba') {
       return generateForm4797(store.listAssets(), hydrated.taxYear, regime);
     },
-    exportGlBatch(book: BookType = 'gaap', regime: TaxRegime = 'obbba') {
-      return buildGlSyncBatch(store.listAssets(), hydrated.taxYear, book, regime);
+    exportGlBatch(book: BookType = 'gaap', regime: TaxRegime = 'obbba', accounts?: GlSyncAccountOverrides) {
+      return buildGlSyncBatch(store.listAssets(), hydrated.taxYear, book, { regime, ...accounts });
     },
   };
 }

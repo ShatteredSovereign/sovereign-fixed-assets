@@ -25,7 +25,7 @@ import {
   verifyLicenseEntitlement,
 } from '../src/index.ts';
 import { createStandaloneContext } from '../src/module/contract.ts';
-import { csrfFromRequest, csrfTokensMatch, createCsrfToken, isSameOriginRequest } from '../src/ui/csrf.ts';
+import { csrfFromBody, csrfFromRequest, csrfTokensMatch, createCsrfToken, isSameOriginRequest, mutationCsrfDenied } from '../src/ui/csrf.ts';
 import { defaultLicenseView, renderLicensePanelHtml } from '../src/ui/license-panel.ts';
 
 const pair = generateKeyPairSync('ed25519');
@@ -270,12 +270,23 @@ describe('sfa license CLI and UI', () => {
         body: JSON.stringify({ licenseKey: key }),
       });
       assert.equal(cross.status, 403);
+      const nullOriginDenied = await fetch(`${server.url}/api/license`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          origin: 'null',
+          'sec-fetch-site': 'cross-site',
+        },
+        body: JSON.stringify({ licenseKey: key, csrf: server.csrfToken }),
+      });
+      assert.equal(nullOriginDenied.status, 403);
       const act = await fetch(`${server.url}/api/license`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
           'x-sovereign-csrf': server.csrfToken,
-          origin: new URL(server.url).origin,
+          origin: 'null',
+          'sec-fetch-site': 'same-origin',
         },
         body: JSON.stringify({ licenseKey: key }),
       });
@@ -337,8 +348,24 @@ describe('license CSRF helpers and panel copy', () => {
     assert.equal(isSameOriginRequest(req, 'http://127.0.0.1:4173'), false);
     delete req.headers.referer;
     assert.equal(isSameOriginRequest(req, 'http://127.0.0.1:4173'), true);
+    req.headers.origin = 'null';
+    assert.equal(isSameOriginRequest(req, 'http://127.0.0.1:4173'), true);
+    req.headers['sec-fetch-site'] = 'same-origin';
+    assert.equal(isSameOriginRequest(req, 'http://127.0.0.1:4173'), true);
+    req.headers['sec-fetch-site'] = 'cross-site';
+    assert.equal(isSameOriginRequest(req, 'http://127.0.0.1:4173'), false);
+    delete req.headers['sec-fetch-site'];
+    req.headers.referer = 'http://127.0.0.1:4173/';
+    assert.equal(isSameOriginRequest(req, 'http://127.0.0.1:4173'), true);
     req.headers['x-csrf-token'] = token;
     assert.equal(csrfFromRequest(req), token);
+    assert.equal(csrfFromBody(JSON.stringify({ csrf: token }), 'application/json'), token);
+    assert.equal(csrfFromBody('{"csrf":1}', 'application/json'), undefined);
+    assert.equal(csrfFromBody('not-json', 'application/json'), undefined);
+    assert.equal(csrfFromBody('[]', 'application/json'), undefined);
+    assert.equal(csrfFromBody(`csrf=${token}&id=A`, 'application/x-www-form-urlencoded'), token);
+    assert.equal(csrfFromBody('id=A', 'application/x-www-form-urlencoded'), undefined);
+    assert.equal(mutationCsrfDenied(req, 'http://127.0.0.1:4173', token, token), null);
   });
 
   it('renders default, perpetual, and tampered panel copy without em dashes', () => {

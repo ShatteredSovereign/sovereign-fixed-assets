@@ -52,7 +52,7 @@ Usage:
   sfa exchange-1031 --id <id> --date <YYYY-MM-DD> --fmv <dollars> [--boot-received 0] [--boot-paid 0] [--replacement-name <name>] [--dir <path>] [--json]
   sfa form-4562 --year <YYYY> [--dir <path>] [--json]
   sfa form-4797 --year <YYYY> [--dir <path>] [--json]
-  sfa gl-export --year <YYYY> [--book gaap|federal-tax] [--dir <path>]
+  sfa gl-export --year <YYYY> [--book gaap|federal-tax] [--dir <path>] [--depreciation-account <code|name>] [--accum-depr-account <code|name>]
   sfa import-csv --file <path> [--format auto|sovereign|asset-keeper|fixed-assets-cs|quickbooks-csv] [--dir <path>] [--json]
   sfa export-csv [--out <path>] [--dir <path>]
   sfa ui [--host 127.0.0.1] [--port 4562] [--open] [--year <YYYY>] [--dir <path>]

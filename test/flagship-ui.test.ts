@@ -51,7 +51,7 @@ describe('Flagship fixed-assets UI', () => {
     try {
       const created = await fetch(ui.url + '/api/assets', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', 'x-sovereign-csrf': ui.csrfToken },
         body: JSON.stringify({ id: 'FA-1', name: 'Press <Brake>', placedInServiceDate: '2025-03-01', cost: '25000.00', propertyClass: '7', sec179: '0' }),
       });
       assert.equal(created.status, 201);

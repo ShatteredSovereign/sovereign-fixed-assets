@@ -10,6 +10,7 @@ import { calculateDisposal } from '../engine/disposals.ts';
 import { runPortfolioDepreciation } from '../engine/portfolio.ts';
 import type { AssetCategory, AssetRecord, BookType } from '../engine/types.ts';
 import type { TaxRegime } from '../tax-tables/statutory-limits.ts';
+import { glAssetAccountPair } from './gl-category-accounts.ts';
 
 /** Single debit or credit line inside a GL journal entry. */
 export interface GlJournalLine {
@@ -43,48 +44,79 @@ export interface GlSyncBatch {
   readonly balanced: boolean;
 }
 
-interface AccountPair {
-  readonly assetCode: string;
-  readonly assetName: string;
-  readonly accumCode: string;
-  readonly accumName: string;
+/** Resolved GL account code and display name. */
+export interface GlAccountRef {
+  readonly accountCode: string;
+  readonly accountName: string;
 }
 
-const CATEGORY_ACCOUNTS: ReadonlyMap<AssetCategory, AccountPair> = new Map([
-  ['computers', { assetCode: '1510', assetName: 'Computer Equipment', accumCode: '1519', accumName: 'Accum. Depr. - Computer Equipment' }],
-  ['machinery-equipment', { assetCode: '1520', assetName: 'Machinery & Equipment', accumCode: '1529', accumName: 'Accum. Depr. - Machinery & Equipment' }],
-  ['furniture-fixtures', { assetCode: '1530', assetName: 'Furniture & Fixtures', accumCode: '1539', accumName: 'Accum. Depr. - Furniture & Fixtures' }],
-  ['vehicles', { assetCode: '1540', assetName: 'Vehicles', accumCode: '1549', accumName: 'Accum. Depr. - Vehicles' }],
-  ['land-improvements', { assetCode: '1550', assetName: 'Land Improvements', accumCode: '1559', accumName: 'Accum. Depr. - Land Improvements' }],
-  ['residential-building', { assetCode: '1560', assetName: 'Residential Buildings', accumCode: '1569', accumName: 'Accum. Depr. - Residential Buildings' }],
-  ['commercial-building', { assetCode: '1570', assetName: 'Commercial Buildings', accumCode: '1579', accumName: 'Accum. Depr. - Commercial Buildings' }],
-  ['leasehold-improvements', { assetCode: '1580', assetName: 'Leasehold Improvements', accumCode: '1589', accumName: 'Accum. Depr. - Leasehold Improvements' }],
-  ['other', { assetCode: '1590', assetName: 'Other Fixed Assets', accumCode: '1599', accumName: 'Accum. Depr. - Other Fixed Assets' }],
-]);
+/** Optional CPA overrides for depreciation expense and accumulated depreciation. */
+export interface GlSyncAccountOverrides {
+  readonly depreciationAccount?: string;
+  readonly accumDeprAccount?: string;
+}
 
-const DEFAULT_PAIR: AccountPair = {
-  assetCode: '1590',
-  assetName: 'Other Fixed Assets',
-  accumCode: '1599',
-  accumName: 'Accum. Depr. - Other Fixed Assets',
+/** Optional book-run settings and GL account overrides for `buildGlSyncBatch`. */
+export interface GlSyncBatchOptions extends GlSyncAccountOverrides {
+  readonly regime?: TaxRegime;
+}
+
+/** Default depreciation-expense account aligned to sovereign-accounting (not 6500 Travel and Meals). */
+export const DEFAULT_DEPRECIATION_EXPENSE: GlAccountRef = {
+  accountCode: '6800',
+  accountName: 'Depreciation Expense',
 };
+
+/** Default contra-asset account matching sovereign-accounting `1510 Accumulated Depreciation`. */
+export const DEFAULT_ACCUM_DEPRECIATION: GlAccountRef = {
+  accountCode: '1510',
+  accountName: 'Accumulated Depreciation',
+};
+
+const ACCOUNT_CODE_RE = /^\d{3,8}$/;
+
+interface GlDeprRun {
+  readonly book: BookType;
+  readonly regime: TaxRegime;
+  readonly expense: GlAccountRef;
+  readonly accum: GlAccountRef;
+}
+
+/**
+ * Resolve a CLI/UI account override. Numeric values replace the account code;
+ * other non-empty values replace the account name and keep the default code.
+ */
+export function resolveGlAccount(raw: string | undefined, fallback: GlAccountRef): GlAccountRef {
+  if (raw === undefined) return fallback;
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return fallback;
+  if (ACCOUNT_CODE_RE.test(trimmed)) return { accountCode: trimmed, accountName: fallback.accountName };
+  return { accountCode: fallback.accountCode, accountName: trimmed };
+}
+
+function resolveExportAccounts(overrides: GlSyncAccountOverrides | undefined): {
+  readonly expense: GlAccountRef;
+  readonly accum: GlAccountRef;
+} {
+  return {
+    expense: resolveGlAccount(overrides?.depreciationAccount, DEFAULT_DEPRECIATION_EXPENSE),
+    accum: resolveGlAccount(overrides?.accumDeprAccount, DEFAULT_ACCUM_DEPRECIATION),
+  };
+}
 
 /** Generate balanced GL journal entries for depreciation and disposals in taxYear. */
 export function buildGlSyncBatch(
   assets: readonly AssetRecord[],
   taxYear: number,
   book: BookType = 'gaap',
-  regime: TaxRegime = 'obbba',
+  options: GlSyncBatchOptions = {},
 ): GlSyncBatch {
+  const regime = options.regime ?? 'obbba';
+  const resolved = resolveExportAccounts(options);
   const entries: GlJournalEntry[] = [];
-  const deprEntry = buildDepreciationEntry(assets, taxYear, book, regime);
+  const deprEntry = buildDepreciationEntry(assets, taxYear, { book, regime, ...resolved });
   if (deprEntry !== null) entries.push(deprEntry);
-
-  for (const asset of assets) {
-    if (asset.disposal === undefined) continue;
-    if (parseIsoDate(asset.disposal.disposedDate).year !== taxYear) continue;
-    entries.push(buildDisposalEntry(assets, asset, regime));
-  }
+  appendYearDisposals(entries, assets, { taxYear, regime, accum: resolved.accum });
 
   let totalDr = 0n;
   let totalCr = 0n;
@@ -105,15 +137,26 @@ export function buildGlSyncBatch(
   };
 }
 
+function appendYearDisposals(
+  entries: GlJournalEntry[],
+  assets: readonly AssetRecord[],
+  run: { readonly taxYear: number; readonly regime: TaxRegime; readonly accum: GlAccountRef },
+): void {
+  for (const asset of assets) {
+    if (asset.disposal === undefined) continue;
+    if (parseIsoDate(asset.disposal.disposedDate).year !== run.taxYear) continue;
+    entries.push(buildDisposalEntry(assets, asset, run.regime, run.accum));
+  }
+}
+
 function buildDepreciationEntry(
   assets: readonly AssetRecord[],
   taxYear: number,
-  book: BookType,
-  regime: TaxRegime,
+  run: GlDeprRun,
 ): GlJournalEntry | null {
-  const run = runPortfolioDepreciation(assets, { taxYear, book, regime });
+  const portfolio = runPortfolioDepreciation(assets, { taxYear, book: run.book, regime: run.regime });
   const byCategory = new Map<AssetCategory, bigint>();
-  for (const row of run.rows) {
+  for (const row of portfolio.rows) {
     if (row.totalCurrentDepreciationCents <= 0n) continue;
     byCategory.set(row.category, (byCategory.get(row.category) ?? 0n) + row.totalCurrentDepreciationCents);
   }
@@ -122,31 +165,29 @@ function buildDepreciationEntry(
   const lines: GlJournalLine[] = [];
   let total = 0n;
   for (const [cat, amount] of byCategory.entries()) {
-    const pair = CATEGORY_ACCOUNTS.get(cat) ?? DEFAULT_PAIR;
     total += amount;
     lines.push({
-      accountCode: pair.accumCode,
-      accountName: pair.accumName,
+      accountCode: run.accum.accountCode,
+      accountName: run.accum.accountName,
       debitCents: 0n,
       creditCents: amount,
-      memo: `FY${taxYear} ${book} depreciation (${cat})`,
+      memo: `FY${taxYear} ${run.book} depreciation (${cat})`,
     });
   }
   lines.unshift({
-    accountCode: '6500',
-    accountName: 'Depreciation Expense',
+    accountCode: run.expense.accountCode,
+    accountName: run.expense.accountName,
     debitCents: total,
     creditCents: 0n,
-    memo: `FY${taxYear} ${book} depreciation expense`,
+    memo: `FY${taxYear} ${run.book} depreciation expense`,
   });
 
-  const date = `${taxYear}-12-31`;
-  const key = sha256Hex(`depr|${taxYear}|${book}|${total.toString()}`);
+  const key = sha256Hex(`depr|${taxYear}|${run.book}|${total.toString()}`);
   return {
     idempotencyKey: `sfa-depr-${key.slice(0, 16)}`,
-    date,
+    date: `${taxYear}-12-31`,
     reference: `SFA-DEPR-${taxYear}`,
-    memo: `Annual ${book} depreciation for ${taxYear}`,
+    memo: `Annual ${run.book} depreciation for ${taxYear}`,
     lines,
     totalDebitsCents: total,
     totalCreditsCents: total,
@@ -157,9 +198,10 @@ function buildDisposalEntry(
   assets: readonly AssetRecord[],
   asset: AssetRecord,
   regime: TaxRegime,
+  accum: GlAccountRef,
 ): GlJournalEntry {
   const calc = calculateDisposal(assets, asset.id, regime);
-  const pair = CATEGORY_ACCOUNTS.get(asset.category) ?? DEFAULT_PAIR;
+  const pair = glAssetAccountPair(asset.category);
   const lines: GlJournalLine[] = [];
 
   if (calc.netProceedsCents > 0n) {
@@ -173,8 +215,8 @@ function buildDisposalEntry(
   }
   if (calc.allocatedAccumulatedDeprCents > 0n) {
     lines.push({
-      accountCode: pair.accumCode,
-      accountName: pair.accumName,
+      accountCode: accum.accountCode,
+      accountName: accum.accountName,
       debitCents: calc.allocatedAccumulatedDeprCents,
       creditCents: 0n,
       memo: `Clear accumulated depreciation for ${asset.name}`,

@@ -14,6 +14,7 @@ import {
   type AssetCategory,
   type AssetRecord,
   type BookType,
+  type GlSyncAccountOverrides,
   type ListedPropertyType,
   type TaxRegime,
 } from '../index.ts';
@@ -202,11 +203,19 @@ export function cmdForm4797(flags: FlagMap): string {
   return `IRS Form 4797 (FY${year}) — Disposals: ${wp.disposals.length}, Part I §1231: ${formatCents(wp.partI.line7TotalSec1231GainLossCents)}, Part II Ordinary: ${formatCents(wp.partII.line17TotalOrdinaryGainLossCents)}`;
 }
 
+/** Collect optional GL account overrides from CLI flags. */
+export function glAccountOverridesFromFlags(flags: FlagMap): GlSyncAccountOverrides {
+  return {
+    ...(flags.has('depreciation-account') ? { depreciationAccount: flagStr(flags, 'depreciation-account') } : {}),
+    ...(flags.has('accum-depr-account') ? { accumDeprAccount: flagStr(flags, 'accum-depr-account') } : {}),
+  };
+}
+
 /** Export balanced GL journal-entry batch JSON. */
 export function cmdGlExport(flags: FlagMap): string {
   const store = openStore(flags);
   const year = Number(flagStr(flags, 'year', String(new Date().getUTCFullYear())));
   const book = flagStr(flags, 'book', 'gaap') as BookType;
-  return toJson(buildGlSyncBatch(store.listAssets(), year, book));
+  return toJson(buildGlSyncBatch(store.listAssets(), year, book, glAccountOverridesFromFlags(flags)));
 }
 

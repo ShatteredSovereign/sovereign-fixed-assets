@@ -14,8 +14,8 @@ import {
 import { getActiveLicenseStatus } from '../support/license-store.ts';
 import { resolveLicensePublicKey } from '../support/license-public-key.ts';
 import { createCsrfToken } from './csrf.ts';
-import { handleAddAssetPost, loadCrownIcon, readBody, sendIcon, sendJson, type UiAdapter } from './http-io.ts';
-import { importCsvFromUiBody } from './import-api.ts';
+import { glAccountsFromQuery } from './gl-sync-query.ts';
+import { handleAddAssetPost, handleImportCsvPost, loadCrownIcon, sendIcon, sendJson, type UiAdapter, type UiMutationContext } from './http-io.ts';
 import { handleLicenseDelete, handleLicenseGet, handleLicensePost, type LicenseRouteContext } from './license-routes.ts';
 import { renderDashboardHtml } from './views.ts';
 
@@ -23,7 +23,6 @@ const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
 
 const VALID_BOOKS = new Set<BookType>(['federal-tax', 'gaap', 'amt', 'state']);
 const HTTP_OK = 200;
-const HTTP_CREATED = 201;
 const HTTP_BAD_REQUEST = 400;
 const HTTP_NOT_FOUND = 404;
 const HTTP_INTERNAL_ERROR = 500;
@@ -124,8 +123,12 @@ const GET_API_HANDLERS: ReadonlyMap<string, (url: URL, adapter: UiAdapter) => un
   ['/api/depreciate', (u, a) => a.runDepreciation(parseBookParam(u))],
   ['/api/form-4562', (_u, a) => a.form4562()],
   ['/api/form-4797', (_u, a) => a.form4797()],
-  ['/api/gl-sync', (_u, a) => a.exportGlBatch('gaap')],
+  ['/api/gl-sync', (u, a) => a.exportGlBatch('gaap', 'obbba', glAccountsFromQuery(u))],
 ]);
+
+function mutationCtx(runtime: UiRuntime): UiMutationContext {
+  return { csrfToken: runtime.csrfToken, origin: runtime.origin };
+}
 
 function licenseCtx(runtime: UiRuntime): LicenseRouteContext {
   return {
@@ -211,15 +214,14 @@ async function routePostApi(
   req: IncomingMessage,
   res: ServerResponse,
   url: URL,
-  adapter: UiAdapter,
+  ctx: UiServeContext,
 ): Promise<boolean> {
   if (url.pathname === '/api/assets') {
-    await handleAddAssetPost(req, res, adapter);
+    await handleAddAssetPost(req, res, ctx.adapter, mutationCtx(ctx.runtime));
     return true;
   }
   if (url.pathname === '/api/import-csv') {
-    const raw = await readBody(req);
-    sendJson(res, HTTP_CREATED, importCsvFromUiBody(raw, adapter.store, adapter.context));
+    await handleImportCsvPost(req, res, ctx.adapter, mutationCtx(ctx.runtime));
     return true;
   }
   return false;
@@ -233,7 +235,7 @@ async function routeApi(
 ): Promise<void> {
   const method = req.method ?? 'GET';
   if (url.pathname === '/api/license' && await routeLicense(req, res, method, ctx.runtime)) return;
-  if (method === 'POST' && await routePostApi(req, res, url, ctx.adapter)) return;
+  if (method === 'POST' && await routePostApi(req, res, url, ctx)) return;
   const handler = method === 'GET' ? GET_API_HANDLERS.get(url.pathname) : undefined;
   if (handler !== undefined) {
     sendJson(res, HTTP_OK, handler(url, ctx.adapter));
