@@ -11,8 +11,12 @@ import {
   type CsvImportFormat,
 } from '../index.ts';
 import { openWorkspaceContext } from '../store/workspace-context.ts';
+import { resolveLicensePublicKey } from '../support/license-public-key.ts';
 import { flagStr, openStore, toJson, type FlagMap } from './commands.ts';
+import { LICENSE_HELP, runLicenseFromCli } from './license-command.ts';
 import { openUiInBrowser, parseUiLaunchOptions, type UiLaunchHooks } from './ui-launch.ts';
+
+export { LICENSE_HELP, runLicenseFromCli };
 
 /** Import fixed assets from CSV (Sovereign, Asset Keeper Pro, Fixed Assets CS, or QuickBooks). */
 export function cmdImportCsv(flags: FlagMap): string {
@@ -46,7 +50,13 @@ export async function cmdUi(flags: FlagMap, hooks: UiLaunchHooks = {}): Promise<
   const launch = parseUiLaunchOptions(flags);
   const year = flags.has('year') ? Number(flagStr(flags, 'year')) : undefined;
   const context = openWorkspaceContext({ dataDir: dir, ...(year !== undefined ? { taxYear: year } : {}) });
-  const server = await startFixedAssetsUiServer({ context, port: launch.port, host: launch.host });
+  const licensePublicKey = resolveLicensePublicKey(flags.get('public-key-file'), process.env['SOVEREIGN_LICENSE_PUBLIC_KEY']);
+  const server = await startFixedAssetsUiServer({
+    context,
+    port: launch.port,
+    host: launch.host,
+    licensePublicKey,
+  });
   activeUiServer = server;
   if (launch.open) await openUiInBrowser(server.url, hooks);
   return `Sovereign Fixed Assets UI running at ${server.url} (Data: ${dir}/fixed-assets)`;

@@ -19,6 +19,7 @@ Works **100% standalone** with any user-chosen local data folder, with zero runt
 - **IRS Forms, GL Sync & Migration**: Line-by-line IRS **Form 4562** and **Form 4797** workpaper generators, 5-year depreciation projections, balanced double-entry GL journal-entry export (`sovereign.gl-batch.v1` with deterministic idempotency keys), and Asset Keeper Pro / Fixed Assets CS / QuickBooks Fixed Asset List / Sovereign CSV migration importer & formula-safe exporter.
 - **Shared entity profile**: Reads and writes workspace `entity-profile.json` (`sovereign.entity-profile.v1`) and auto-fills company name, entity type, fiscal year start, and state when opening a workspace or `sfa ui`.
 - **Standalone CLI (`sfa`) + Local Web UI**: Loopback-only (`127.0.0.1`) dashboard in the Sovereign Flagship Design System: Dark Obsidian by default with a Crisp Paper-Light toggle remembered in this browser, `tabular-nums`, the original 4-pointed Sovereign Crown emblem, Ctrl+K quick jump, MACRS / Section 179 / Bonus schedules, Book-vs-Tax comparison, Form 4562 summary, a replayable onboarding tutorial (Replay Tutorial in the header), and RBAC seat-role enforcement.
+- **Offline license activation**: Paste a `SOV1` key with `sfa license activate` or the local License & Updates panel. Verification uses the embedded Infinite Systems LLC Ed25519 public key, stays on this computer, and stores only PII-free activation metadata.
 
 ## Quick Start (Standalone)
 
@@ -43,6 +44,11 @@ sfa gl-export --dir ./my-assets --year 2025 --book gaap
 
 # Launch the local Web UI (127.0.0.1 only)
 sfa ui --dir ./my-assets --host 127.0.0.1 --port 4562 --open
+
+# Activate a commercial SOV1 license offline (embedded production public key)
+sfa license activate 'SOV1.<payload>.<signature>' --dir ./my-assets
+sfa license status --dir ./my-assets
+sfa license deactivate --dir ./my-assets
 ```
 
 ## Bolt-In Module Contract (`sovereign.module.v1`)

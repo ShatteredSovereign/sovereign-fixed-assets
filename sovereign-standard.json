@@ -27,7 +27,8 @@
       "src/cli/update-notice.ts",
       "src/cli/check-update.ts",
       "src/cli/feedback.ts",
-      "src/cli/ui-launch.ts"
+      "src/cli/ui-launch.ts",
+      "src/cli/license-command.ts"
     ]
   },
   "security": {

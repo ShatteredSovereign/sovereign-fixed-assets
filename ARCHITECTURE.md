@@ -8,4 +8,5 @@
 - `src/reports/` — IRS Form 4562 (`form-4562.ts`), IRS Form 4797 (`form-4797.ts`), balanced GL batch exporter (`gl-sync.ts`), Asset Keeper Pro / Fixed Assets CS CSV importer (`csv-migration.ts`), and QuickBooks Fixed Asset List CSV importer (`quickbooks-csv.ts`).
 - `src/store/` & `src/module/` — Non-destructive checksummed JSON ledger (`asset-store.ts`), shared `entity-profile.json` (`entity-profile.ts`), additive schema migration, year-scoped client books / idempotent rollover, and `sovereign.module.v1` contract adapter (`contract.ts`).
 - `src/reports/client-archive.ts` — Portable SHA-256 client-binder archive exporter and fail-closed verifier.
-- `src/cli/` & `src/ui/` — Standalone `sfa` CLI and loopback-only (`127.0.0.1`) local Web UI.
+- `src/support/` — Offline Ed25519 `SOV1` verification, embedded production public key, PII-free `license-activation.json` store, and zero-PII Support Info.
+- `src/cli/` & `src/ui/` — Standalone `sfa` CLI (including `license status|activate|deactivate`) and loopback-only (`127.0.0.1`) local Web UI with a CSRF-protected License & Updates panel.

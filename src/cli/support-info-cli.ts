@@ -5,6 +5,7 @@
  * Optional license input (never printed): `--license-file <path>`, or the
  * `--public-key-file <path>` naming the Ed25519 license public key.
  */
+import { resolveLicensePublicKey } from '../support/license-public-key.ts';
 import {
   formatSupportInfoJson,
   formatSupportInfoText,
@@ -21,6 +22,7 @@ export const SUPPORT_INFO_HELP =
 /** App-specific inputs for the support-info command. */
 export interface SupportInfoCliOptions {
   readonly taxPackVersion: string;
+  readonly env?: Readonly<Record<string, string | undefined>>;
 }
 
 function readFlagFile(argv: readonly string[], flag: string): string | undefined {
@@ -37,11 +39,11 @@ function flagValue(argv: readonly string[], flag: string): string | undefined {
 /** Renders the command output for the given arguments (arguments after `support-info`). */
 export function renderSupportInfoCommand(argv: readonly string[], options: SupportInfoCliOptions): string {
   const licenseKey = readFlagFile(argv, '--license-file');
-  const publicKey = readFlagFile(argv, '--public-key-file');
+  const publicKey = resolveLicensePublicKey(flagValue(argv, '--public-key-file'), options.env?.['SOVEREIGN_LICENSE_PUBLIC_KEY']);
   const infoOptions: SupportInfoOptions = {
     taxPackVersion: options.taxPackVersion,
     ...(licenseKey === undefined ? {} : { licenseKey }),
-    ...(publicKey === undefined ? {} : { publicKey }),
+    ...(publicKey === null ? {} : { publicKey }),
   };
   const info = getSupportInfo(infoOptions);
   return argv.includes('--json') ? formatSupportInfoJson(info) : formatSupportInfoText(info);
@@ -58,11 +60,18 @@ import { isBillingRequest, renderBillingCommand } from './billing-cli.ts';
 /** Handles either `support-info` or `billing` in a single branch to preserve router complexity ratchets. */
 export function trySupportOrBillingCommand(
   argv: readonly string[],
-  options: { readonly appSlug: string; readonly taxPackVersion: string },
+  options: {
+    readonly appSlug: string;
+    readonly taxPackVersion: string;
+    readonly env?: Readonly<Record<string, string | undefined>>;
+  },
 ): string | null {
   if (isSupportInfoRequest(argv)) {
     assertKnownArgvFlags('support-info', argv.slice(1));
-    return renderSupportInfoCommand(argv.slice(1), { taxPackVersion: options.taxPackVersion });
+    return renderSupportInfoCommand(argv.slice(1), {
+      taxPackVersion: options.taxPackVersion,
+      ...(options.env === undefined ? {} : { env: options.env }),
+    });
   }
   if (isBillingRequest(argv)) {
     assertKnownArgvFlags('billing', argv.slice(1));
