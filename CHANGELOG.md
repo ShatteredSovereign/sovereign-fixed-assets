@@ -40,6 +40,10 @@
 - Replayable interactive onboarding tutorial with a persistent Replay Tutorial button.
 - HTML and JSON responses add `nosniff` (HTML also `X-Frame-Options: DENY` and `no-referrer`). Still bound to 127.0.0.1 only, zero telemetry.
 
+## 0.2.1 — 2026-12-27
+
+- Release fix: the npm tarball contents test now accepts both the npm 11 array and the npm 12 object-keyed `npm pack --dry-run --json` output, so the OIDC publish workflow passes on `npm@latest`.
+
 ## 0.2.0 — 2026-12-27
 
 - Clean Alpha release. Includes GL export accounts aligned with the sovereign-accounting chart of accounts and the Wave 1-3 fresh-buyer fixes.
