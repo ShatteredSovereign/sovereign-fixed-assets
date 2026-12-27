@@ -11,15 +11,14 @@ import {
   parseMoneyToCents,
   projectPortfolioDepreciation,
   runPortfolioDepreciation,
-  type AssetCategory,
-  type AssetRecord,
   type BookType,
   type GlSyncAccountOverrides,
-  type ListedPropertyType,
   type TaxRegime,
 } from '../index.ts';
-import { assertDisposalOnOrAfterPlacedInService, parseMacrsClassInput } from '../engine/asset-validation.ts';
+import { assertDisposalOnOrAfterPlacedInService } from '../engine/asset-validation.ts';
 import { readEntityProfile } from '../store/entity-profile.ts';
+import { buildAssetFromAddFlags } from './asset-add.ts';
+import { depreciationElectionOptions, formatDepreciationSchedule } from './schedule-output.ts';
 
 /** Parsed CLI flags map. */
 export type FlagMap = ReadonlyMap<string, string>;
@@ -84,28 +83,9 @@ export function cmdInit(flags: FlagMap): string {
 /** Add a fixed asset to the register. */
 export function cmdAdd(flags: FlagMap): string {
   const store = openStore(flags);
-  const cls = parseMacrsClassInput(flagStr(flags, 'class', '5'));
-  const asset: AssetRecord = {
-    id: flagStr(flags, 'id'),
-    name: flagStr(flags, 'name'),
-    category: flagStr(flags, 'category', 'machinery-equipment') as AssetCategory,
-    placedInServiceDate: flagStr(flags, 'date'),
-    ...(flags.has('acquisition-date') ? { acquisitionDate: flagStr(flags, 'acquisition-date') } : {}),
-    costCents: parseMoneyToCents(flagStr(flags, 'cost', '0')),
-    propertyClass: cls,
-    taxMethod: flagStr(flags, 'method') === 'macrs-ads' ? 'macrs-ads' : 'macrs-gds',
-    sec179RequestedCents: parseMoneyToCents(flagStr(flags, 'sec179', '0')),
-    bonusOptOut: flagStr(flags, 'bonus-opt-out') === 'true',
-    listedProperty: flagStr(flags, 'listed', 'none') as ListedPropertyType,
-    businessUseBps: parseMoneyToCents(flagStr(flags, 'biz-use', '100')),
-    gaap: {
-      method: flagStr(flags, 'gaap-method', 'sl') as 'sl' | 'ddb' | 'uop',
-      usefulLifeYears: Number(flagStr(flags, 'gaap-life', String(Math.ceil(cls)))),
-      salvageValueCents: parseMoneyToCents(flagStr(flags, 'salvage', '0')),
-    },
-  };
-  store.addAsset(asset);
-  return flags.has('json') ? toJson(asset) : `Added asset ${asset.id} (${asset.name}) — ${formatCents(asset.costCents)}`;
+  const asset = buildAssetFromAddFlags(flags);
+  const stored = store.addAsset(asset);
+  return flags.has('json') ? toJson(stored) : `Added asset ${stored.id} (${stored.name}) — ${formatCents(stored.costCents)}`;
 }
 
 /** List all assets in the register. */
@@ -129,14 +109,10 @@ export function cmdDepreciate(flags: FlagMap): string {
     book,
     regime,
     ...(incRaw !== undefined ? { taxableIncomeLimitCents: parseMoneyToCents(incRaw) } : {}),
+    ...depreciationElectionOptions(flags),
   });
   if (flags.has('json')) return toJson(result);
-  const lines = [
-    `Depreciation (${book}, FY${year}) — Total: ${formatCents(result.totalDepreciationCents)}`,
-    `Mid-Quarter Test: ${result.midQuarterTest.midQuarterTriggered ? 'MQ Triggered (>40% Q4)' : 'HY Convention'}`,
-    ...result.rows.map((r) => `  ${r.assetId} ${r.assetName}: ${formatCents(r.totalCurrentDepreciationCents)} (End Basis: ${formatCents(r.endingAdjustedBasisCents)})`),
-  ];
-  return lines.join('\n');
+  return formatDepreciationSchedule(book, year, result);
 }
 
 /** Project multi-year depreciation (default 5 years). */
@@ -189,9 +165,12 @@ export function cmdExchange1031(flags: FlagMap): string {
 export function cmdForm4562(flags: FlagMap): string {
   const store = openStore(flags);
   const year = Number(flagStr(flags, 'year', String(new Date().getUTCFullYear())));
-  const wp = generateForm4562(store.listAssets(), year);
+  const wp = generateForm4562(store.listAssets(), year, depreciationElectionOptions(flags));
   if (flags.has('json')) return toJson(wp);
-  return `IRS Form 4562 (FY${year}) — Line 12 Sec.179: ${formatCents(wp.partI.line12Sec179ExpenseDeductionCents)}, Line 14 Bonus: ${formatCents(wp.partII.line14SpecialAllowanceBonusCents)}, Line 22 Total: ${formatCents(wp.partIV.line22TotalDeductionCents)}`;
+  const statement = wp.deMinimisElectionStatement !== undefined
+    ? `\n${wp.deMinimisElectionStatement.statementText}`
+    : '';
+  return `IRS Form 4562 (FY${year}) — Line 12 Sec.179: ${formatCents(wp.partI.line12Sec179ExpenseDeductionCents)}, Line 14 Bonus: ${formatCents(wp.partII.line14SpecialAllowanceBonusCents)}, Line 22 Total: ${formatCents(wp.partIV.line22TotalDeductionCents)}${statement}`;
 }
 
 /** Generate IRS Form 4797 workpaper. */

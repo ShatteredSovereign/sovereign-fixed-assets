@@ -6,6 +6,7 @@
 - `FIXED_ASSETS_MODULE_MANIFEST` (`sovereign.module.v1` / `sovereign.fixed-assets.v1`)
 - `createStandaloneContext`, `createFixedAssetsModuleAdapter`, `FixedAssetsStore`
 - `runPortfolioDepreciation`, `projectPortfolioDepreciation`, `evaluateMidQuarterTest`
+- `classifyShortTermRentalAsset`, `buildDeMinimisElectionStatement`, `resolveBonusRateBps`
 - `calculateDisposal`, `computeExchange1031`
 - `generateForm4562`, `generateForm4797`, `buildGlSyncBatch` (defaults `6800` Depreciation Expense / `1510` Accumulated Depreciation)
 - `listClientAssetBooks`, `listClientYears`, `snapshotClientYear`, `rolloverClientYear`, `exportClientArchive`, `verifyClientArchive`

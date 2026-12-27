@@ -47,6 +47,8 @@ export {
   luxuryAutoCapForRecoveryYear,
   resolveBonusRateBps,
   isMissingTy2025AcquisitionDate,
+  isMissingPostTy2025AcquisitionDate,
+  tcjaPhaseDownBonusBps,
   TY2025_CONSERVATIVE_BONUS_BPS,
   type AnnualTaxLimits,
   type LuxuryAutoCaps,
@@ -71,7 +73,28 @@ export type {
   PropertyClass,
   StateBookConfig,
 } from './engine/types.ts';
-export { evaluateMidQuarterTest, isRealPropertyClass, resolveEffectiveConvention } from './engine/mid-quarter.ts';
+export { evaluateMidQuarterTest, isRealPropertyClass, resolveEffectiveConvention, type MidQuarterTestOptions } from './engine/mid-quarter.ts';
+export {
+  resolvedAcquisitionDate,
+  assertAcquisitionOnOrBeforePlacedInService,
+} from './engine/acquisition-date.ts';
+export {
+  classifyShortTermRentalAsset,
+  isShortTermRentalAsset,
+  STR_CLASS_TOKEN,
+  STR_COMPLIANCE_NOTE,
+} from './engine/short-term-rental.ts';
+export {
+  assertDeMinimisWithinThreshold,
+  buildDeMinimisElectionStatement,
+  collectDeMinimisAssetIds,
+  deMinimisThresholdCents,
+  isDeMinimisExpensedAsset,
+  DE_MINIMIS_THRESHOLD_AFS_CENTS,
+  DE_MINIMIS_THRESHOLD_NO_AFS_CENTS,
+  type DeMinimisElectionOptions,
+  type DeMinimisElectionStatement,
+} from './engine/de-minimis.ts';
 export { computeGaapYear } from './engine/book-gaap.ts';
 export { computeTaxBookYear, type TaxBookYearInput } from './engine/book-tax.ts';
 export { applySec280fCeiling, passengerAutoBusinessUseCapCents } from './engine/sec280f.ts';
@@ -80,6 +103,7 @@ export {
   collectTy2025AcquisitionDateWarnings,
   isTy2025BonusEligibleAsset,
   MISSING_TY2025_ACQUISITION_DATE,
+  MISSING_ACQUISITION_DATE,
 } from './engine/ty2025-bonus-guard.ts';
 export {
   projectPortfolioDepreciation,
@@ -91,9 +115,9 @@ export { calculateDisposal, computeExchange1031, type Exchange1031Input } from '
 export {
   generateForm4562,
   type Form4562ListedRow,
-  type Form4562MacrsLine,
   type Form4562Workpaper,
 } from './reports/form-4562.ts';
+export { type Form4562MacrsLine } from './reports/form-4562-part-iii.ts';
 export { buildForm4562PartI, type Form4562PartI, type Form4562PartIOptions } from './reports/form-4562-part-i.ts';
 export { generateForm4797, type Form4797Workpaper } from './reports/form-4797.ts';
 export {

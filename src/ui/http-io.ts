@@ -7,7 +7,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FixedAssetError } from '../core/errors.ts';
 import { parseMoneyToCents } from '../core/money.ts';
-import type { AssetRecord, PropertyClass } from '../engine/types.ts';
+import { parseMacrsClassInputDetailed } from '../engine/asset-validation.ts';
+import type { AssetRecord } from '../engine/types.ts';
 import type { createFixedAssetsModuleAdapter } from '../module/contract.ts';
 import { csrfFromBody, mutationCsrfDenied } from './csrf.ts';
 import { importCsvFromUiBody } from './import-api.ts';
@@ -106,20 +107,22 @@ export async function handleAddAssetPost(
 }
 
 function assetFromFields(fields: Readonly<Record<string, string>>): AssetRecord {
-  const cls = Number(fieldOf(fields, 'propertyClass', '5')) as PropertyClass;
+  const parsed = parseMacrsClassInputDetailed(fieldOf(fields, 'propertyClass', '5'));
+  const str = parsed.isShortTermRental;
   return {
     id: fieldOf(fields, 'id'),
     name: fieldOf(fields, 'name'),
-    category: 'machinery-equipment',
+    category: str ? 'commercial-building' : 'machinery-equipment',
     placedInServiceDate: fieldOf(fields, 'placedInServiceDate'),
     costCents: parseMoneyToCents(fieldOf(fields, 'cost', '0')),
-    propertyClass: cls,
+    propertyClass: parsed.propertyClass,
+    ...(str ? { isShortTermRental: true, assetClass: 'str-39' as const } : {}),
     taxMethod: 'macrs-gds',
     sec179RequestedCents: parseMoneyToCents(fieldOf(fields, 'sec179', '0')),
     bonusOptOut: false,
     listedProperty: 'none',
     businessUseBps: 10_000n,
-    gaap: { method: 'sl', usefulLifeYears: Math.ceil(cls), salvageValueCents: 0n },
+    gaap: { method: 'sl', usefulLifeYears: Math.ceil(parsed.propertyClass), salvageValueCents: 0n },
   };
 }
 

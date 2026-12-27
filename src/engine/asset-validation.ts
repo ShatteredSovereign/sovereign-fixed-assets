@@ -7,6 +7,16 @@ import { compareIsoDates, parseIsoDate } from '../core/dates.ts';
 import { fail } from '../core/errors.ts';
 import type { PropertyClass } from './types.ts';
 
+export {
+  assertAcquisitionOnOrBeforePlacedInService,
+  resolvedAcquisitionDate,
+} from './acquisition-date.ts';
+export {
+  classifyShortTermRentalAsset,
+  isShortTermRentalAsset,
+  STR_COMPLIANCE_NOTE,
+} from './short-term-rental.ts';
+
 /** Statutory IRS MACRS recovery classes supported by this engine. */
 export const SUPPORTED_MACRS_CLASSES: readonly PropertyClass[] = [3, 5, 7, 10, 15, 20, 27.5, 39];
 
@@ -24,17 +34,31 @@ export function assertSupportedMacrsClass(value: unknown, assetId?: string): Pro
   fail('INVALID_INPUT', `${assetLabel(assetId)}Unsupported MACRS property class ${formatClassValue(value)}. Supported classes: ${SUPPORTED_MACRS_CLASS_LIST}.`);
 }
 
+/** Parsed CLI/UI class input, including the STR `str-39` alias. */
+export interface ParsedMacrsClassInput {
+  readonly propertyClass: PropertyClass;
+  readonly isShortTermRental: boolean;
+}
+
 /** Parse a CLI --class value into a supported MACRS property class. */
 export function parseMacrsClassInput(raw: string): PropertyClass {
+  return parseMacrsClassInputDetailed(raw).propertyClass;
+}
+
+/** Parse a CLI --class value, accepting `str-39` as 39-year STR nonresidential property. */
+export function parseMacrsClassInputDetailed(raw: string): ParsedMacrsClassInput {
   const trimmed = raw.trim();
   if (trimmed.length === 0) {
-    fail('INVALID_INPUT', `MACRS property class is required. Supported classes: ${SUPPORTED_MACRS_CLASS_LIST}.`);
+    fail('INVALID_INPUT', `MACRS property class is required. Supported classes: ${SUPPORTED_MACRS_CLASS_LIST}, str-39.`);
+  }
+  if (trimmed.toLowerCase() === 'str-39') {
+    return { propertyClass: 39, isShortTermRental: true };
   }
   const num = Number(trimmed);
   if (!Number.isFinite(num)) {
-    fail('INVALID_INPUT', `Invalid MACRS property class "${raw}". Supported classes: ${SUPPORTED_MACRS_CLASS_LIST}.`);
+    fail('INVALID_INPUT', `Invalid MACRS property class "${raw}". Supported classes: ${SUPPORTED_MACRS_CLASS_LIST}, str-39.`);
   }
-  return assertSupportedMacrsClass(num);
+  return { propertyClass: assertSupportedMacrsClass(num), isShortTermRental: false };
 }
 
 /** Fail closed when a disposal date precedes the asset placed-in-service date. */

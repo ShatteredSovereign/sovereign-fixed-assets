@@ -2,32 +2,40 @@
  * Portfolio-level multi-book depreciation runner:
  * - Evaluates the automatic 40% Mid-Quarter test per acquisition year
  * - Allocates Section 179 dollar caps, phase-out reductions, SUV caps, and taxable-income carryforwards
+ * - Applies STR 39-year classification, de minimis expensing, and class-level bonus opt-out
  * - Generates 5-year depreciation projections across any book
  */
 import { parseIsoDate } from '../core/dates.ts';
-import { clampNonNegative, minBig, mulBps } from '../core/money.ts';
-import { getAnnualTaxLimits, type TaxRegime } from '../tax-tables/statutory-limits.ts';
-import { assertSupportedMacrsClass } from './asset-validation.ts';
+import type { TaxRegime } from '../tax-tables/statutory-limits.ts';
+import {
+  assertSupportedMacrsClass,
+  classifyShortTermRentalAsset,
+  isShortTermRentalAsset,
+  STR_COMPLIANCE_NOTE,
+} from './asset-validation.ts';
 import { computeGaapYear } from './book-gaap.ts';
 import { computeTaxBookYear } from './book-tax.ts';
-import { evaluateMidQuarterTest, isRealPropertyClass, resolveEffectiveConvention } from './mid-quarter.ts';
+import {
+  buildDeMinimisElectionStatement,
+  collectDeMinimisAssetIds,
+} from './de-minimis.ts';
+import { evaluateMidQuarterTest, resolveEffectiveConvention } from './mid-quarter.ts';
+import { allocateSection179ForYear, type Sec179Allocation } from './sec179.ts';
 import { assertTy2025AcquisitionDates, collectTy2025AcquisitionDateWarnings } from './ty2025-bonus-guard.ts';
 import type {
   AssetRecord,
   AssetYearDepreciation,
   BookType,
   DepreciationRunOptions,
+  DepreciationWarning,
   PortfolioDepreciationResult,
 } from './types.ts';
 
-const HALF_USE_BPS = 5_000n;
+export { sumSec179ElectedCostCents, sumSec179EligibleCostCents } from './sec179.ts';
 
-interface Sec179Allocation {
-  readonly dollarLimitCents: bigint;
-  readonly phaseoutReductionCents: bigint;
-  readonly allowedByAsset: ReadonlyMap<string, bigint>;
-  readonly carryforwardByAsset: ReadonlyMap<string, bigint>;
-  readonly totalCarryforwardOutCents: bigint;
+interface NormalizedRun {
+  readonly assets: readonly AssetRecord[];
+  readonly deMinimisIds: ReadonlySet<string>;
 }
 
 /** Run depreciation for all assets in the portfolio for a single tax year and book. */
@@ -36,15 +44,17 @@ export function runPortfolioDepreciation(
   options: DepreciationRunOptions,
 ): PortfolioDepreciationResult {
   const regime: TaxRegime = options.regime ?? 'obbba';
-  assertPortfolioMacrsClasses(assets);
-  assertTy2025AcquisitionDates(assets, options);
-  const sec179 = allocateSection179ForYear(assets, options, regime);
-  const mqByYear = computeMidQuarterMap(assets, sec179.allowedByAsset);
-  const mqTest = evaluateMidQuarterTest(assets, options.taxYear, sec179.allowedByAsset);
+  const normalized = normalizeRunAssets(assets, options);
+  assertPortfolioMacrsClasses(normalized.assets);
+  assertTy2025AcquisitionDates(normalized.assets, options);
+  const sec179 = allocateSection179ForYear(normalized.assets, options, regime, normalized.deMinimisIds);
+  const mqOpts = { deMinimisAssetIds: normalized.deMinimisIds };
+  const mqByYear = computeMidQuarterMap(normalized.assets, sec179.allowedByAsset, mqOpts);
+  const mqTest = evaluateMidQuarterTest(normalized.assets, options.taxYear, sec179.allowedByAsset, mqOpts);
 
   const rows: AssetYearDepreciation[] = [];
-  for (const asset of assets) {
-    const row = computeRowForAsset(asset, { options, regime, mqByYear, sec179 });
+  for (const asset of normalized.assets) {
+    const row = computeRowForAsset(asset, { options, regime, mqByYear, sec179, deMinimisIds: normalized.deMinimisIds });
     if (row !== null) rows.push(row);
   }
 
@@ -53,11 +63,11 @@ export function runPortfolioDepreciation(
     mqTest,
     sec179,
     rows,
-    warnings: collectTy2025AcquisitionDateWarnings(assets, options.taxYear, regime),
+    warnings: collectRunWarnings(normalized.assets, options, regime),
+    complianceNotes: collectComplianceNotes(normalized.assets),
   });
 }
 
-/** Compute a multi-year depreciation projection (default 5 years). */
 /** Compute a multi-year depreciation projection (default 5 years). */
 export function projectPortfolioDepreciation(
   assets: readonly AssetRecord[],
@@ -86,6 +96,21 @@ interface RowComputeCtx {
   readonly regime: TaxRegime;
   readonly mqByYear: ReadonlyMap<number, boolean>;
   readonly sec179: Sec179Allocation;
+  readonly deMinimisIds: ReadonlySet<string>;
+}
+
+function normalizeRunAssets(
+  assets: readonly AssetRecord[],
+  options: DepreciationRunOptions,
+): NormalizedRun {
+  const classified = assets.map((asset) => applyClassBonusOptOut(classifyShortTermRentalAsset(asset), options));
+  return { assets: classified, deMinimisIds: collectDeMinimisAssetIds(classified, options) };
+}
+
+function applyClassBonusOptOut(asset: AssetRecord, options: DepreciationRunOptions): AssetRecord {
+  const classes = options.bonusOptOutPropertyClasses;
+  if (classes === undefined || !classes.includes(asset.propertyClass)) return asset;
+  return { ...asset, bonusOptOut: true };
 }
 
 function assertPortfolioMacrsClasses(assets: readonly AssetRecord[]): void {
@@ -95,7 +120,7 @@ function assertPortfolioMacrsClasses(assets: readonly AssetRecord[]): void {
 }
 
 function computeRowForAsset(asset: AssetRecord, ctx: RowComputeCtx): AssetYearDepreciation | null {
-  const { options, regime, mqByYear, sec179 } = ctx;
+  const { options, regime, mqByYear, sec179, deMinimisIds } = ctx;
   if (options.book === 'gaap') {
     return computeGaapYear(asset, options.taxYear);
   }
@@ -116,12 +141,14 @@ function computeRowForAsset(asset: AssetRecord, ctx: RowComputeCtx): AssetYearDe
     sec179AllowedCents: allowed179,
     sec179CarryforwardCents: cf179,
     regime,
+    deMinimisExpensed: deMinimisIds.has(asset.id),
   });
 }
 
 function computeMidQuarterMap(
   assets: readonly AssetRecord[],
   sec179AllowedCurrentYear: ReadonlyMap<string, bigint>,
+  mqOpts: { readonly deMinimisAssetIds: ReadonlySet<string> },
 ): ReadonlyMap<number, boolean> {
   const years = new Set<number>();
   for (const a of assets) {
@@ -129,89 +156,31 @@ function computeMidQuarterMap(
   }
   const map = new Map<number, boolean>();
   for (const yr of years) {
-    const test = evaluateMidQuarterTest(assets, yr, sec179AllowedCurrentYear);
+    const test = evaluateMidQuarterTest(assets, yr, sec179AllowedCurrentYear, mqOpts);
     map.set(yr, test.midQuarterTriggered);
   }
   return map;
 }
 
-function allocateSection179ForYear(
+function collectRunWarnings(
   assets: readonly AssetRecord[],
   options: DepreciationRunOptions,
   regime: TaxRegime,
-): Sec179Allocation {
-  const limits = getAnnualTaxLimits(options.taxYear, regime);
-  const totalEligibleCost = sumSec179EligibleCostCents(assets, options.taxYear);
-  const phaseoutReduction = clampNonNegative(totalEligibleCost - limits.sec179PhaseoutStartCents);
-  const effectiveDollarCap = clampNonNegative(limits.sec179MaxCents - phaseoutReduction);
-  const incomeCap = options.taxableIncomeLimitCents ?? effectiveDollarCap;
-  const priorCf = options.priorSec179CarryforwardCents ?? 0n;
-
-  const allowedByAsset = new Map<string, bigint>();
-  const carryforwardByAsset = new Map<string, bigint>();
-  let remainingDollarCap = effectiveDollarCap;
-  let remainingIncomeCap = clampNonNegative(incomeCap - priorCf);
-  let totalCarryforward = clampNonNegative(priorCf - incomeCap);
-
+): readonly DepreciationWarning[] {
+  const warnings = [...collectTy2025AcquisitionDateWarnings(assets, options.taxYear, regime)];
   for (const asset of assets) {
-    if (!isSec179EligibleInYear(asset, options.taxYear)) continue;
-    const cappedReq = capAssetSec179Request(asset, limits.sec179SuvCapCents);
-    const afterDollar = minBig(cappedReq, remainingDollarCap);
-    const allowed = minBig(afterDollar, remainingIncomeCap);
-    const cf = clampNonNegative(afterDollar - allowed);
-    allowedByAsset.set(asset.id, allowed);
-    carryforwardByAsset.set(asset.id, cf);
-    remainingDollarCap -= afterDollar;
-    remainingIncomeCap -= allowed;
-    totalCarryforward += cf;
+    if (!isShortTermRentalAsset(asset)) continue;
+    warnings.push({
+      code: 'SHORT_TERM_RENTAL_39_YEAR',
+      assetId: asset.id,
+      message: STR_COMPLIANCE_NOTE,
+    });
   }
-
-  return {
-    dollarLimitCents: effectiveDollarCap,
-    phaseoutReductionCents: phaseoutReduction,
-    allowedByAsset,
-    carryforwardByAsset,
-    totalCarryforwardOutCents: totalCarryforward,
-  };
+  return warnings;
 }
 
-/** Form 4562 Line 2: business-use cost of §179-eligible property placed in service this year. */
-export function sumSec179EligibleCostCents(assets: readonly AssetRecord[], taxYear: number): bigint {
-  let sum = 0n;
-  for (const a of assets) {
-    if (isSec179EligibleInYear(a, taxYear)) {
-      sum += mulBps(a.costCents, a.businessUseBps);
-    }
-  }
-  return sum;
-}
-
-/** Form 4562 Line 8: current-year §179 elected cost only (excludes prior-year carryover). */
-export function sumSec179ElectedCostCents(
-  assets: readonly AssetRecord[],
-  taxYear: number,
-  suvCapCents: bigint,
-): bigint {
-  let sum = 0n;
-  for (const a of assets) {
-    if (isSec179EligibleInYear(a, taxYear)) sum += capAssetSec179Request(a, suvCapCents);
-  }
-  return sum;
-}
-
-function isSec179EligibleInYear(asset: AssetRecord, taxYear: number): boolean {
-  if (isRealPropertyClass(asset.propertyClass)) return false;
-  if (parseIsoDate(asset.placedInServiceDate).year !== taxYear) return false;
-  return asset.businessUseBps > HALF_USE_BPS;
-}
-
-function capAssetSec179Request(asset: AssetRecord, suvCapCents: bigint): bigint {
-  const bizBasis = mulBps(asset.costCents, asset.businessUseBps);
-  let req = minBig(asset.sec179RequestedCents, bizBasis);
-  if (asset.listedProperty === 'heavy-suv') {
-    req = minBig(req, mulBps(suvCapCents, asset.businessUseBps));
-  }
-  return req;
+function collectComplianceNotes(assets: readonly AssetRecord[]): readonly string[] {
+  return assets.some((asset) => isShortTermRentalAsset(asset)) ? [STR_COMPLIANCE_NOTE] : [];
 }
 
 interface PortfolioSummaryInput {
@@ -220,6 +189,7 @@ interface PortfolioSummaryInput {
   readonly sec179: Sec179Allocation;
   readonly rows: readonly AssetYearDepreciation[];
   readonly warnings: PortfolioDepreciationResult['warnings'];
+  readonly complianceNotes: readonly string[];
 }
 
 function summarizePortfolio(s: PortfolioSummaryInput): PortfolioDepreciationResult {
@@ -227,12 +197,15 @@ function summarizePortfolio(s: PortfolioSummaryInput): PortfolioDepreciationResu
   let totalBonus = 0n;
   let totalReg = 0n;
   let totalDepr = 0n;
+  let totalDeMinimis = 0n;
   for (const r of s.rows) {
     total179 += r.sec179AllowedCents;
     totalBonus += r.bonusDepreciationCents;
     totalReg += r.regularDepreciationCents;
     totalDepr += r.totalCurrentDepreciationCents;
+    totalDeMinimis += r.deMinimisExpenseCents;
   }
+  const statement = buildDeMinimisElectionStatement(s.options.taxYear, s.options);
   return {
     taxYear: s.options.taxYear,
     book: s.options.book,
@@ -246,6 +219,9 @@ function summarizePortfolio(s: PortfolioSummaryInput): PortfolioDepreciationResu
     totalDepreciationCents: totalDepr,
     rows: s.rows,
     warnings: s.warnings,
+    complianceNotes: s.complianceNotes,
+    totalDeMinimisExpenseCents: totalDeMinimis,
+    ...(statement !== undefined ? { deMinimisElectionStatement: statement } : {}),
     ...(s.options.clientId !== undefined ? { clientId: s.options.clientId } : {}),
     ...(s.options.engagementId !== undefined ? { engagementId: s.options.engagementId } : {}),
   };

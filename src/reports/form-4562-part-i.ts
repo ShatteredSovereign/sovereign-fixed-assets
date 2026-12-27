@@ -4,6 +4,7 @@
  * must be reviewed by a qualified CPA before taxpayer filing.
  */
 import { clampNonNegative, maxBig, minBig } from '../core/money.ts';
+import { collectDeMinimisAssetIds, type DeMinimisElectionOptions } from '../engine/de-minimis.ts';
 import { sumSec179ElectedCostCents, sumSec179EligibleCostCents } from '../engine/portfolio.ts';
 import type { AssetRecord } from '../engine/types.ts';
 import type { AnnualTaxLimits } from '../tax-tables/statutory-limits.ts';
@@ -24,7 +25,7 @@ export interface Form4562PartI {
 }
 
 /** Optional Part I inputs supplied by the taxpayer / preparer. */
-export interface Form4562PartIOptions {
+export interface Form4562PartIOptions extends DeMinimisElectionOptions {
   readonly taxableIncomeLimitCents?: bigint;
   readonly priorSec179CarryforwardCents?: bigint;
 }
@@ -37,11 +38,12 @@ export function buildForm4562PartI(
   options?: Form4562PartIOptions,
 ): Form4562PartI {
   const line1 = limits.sec179MaxCents;
-  const line2 = sumSec179EligibleCostCents(assets, taxYear);
+  const deMinimisIds = collectDeMinimisAssetIds(assets, options ?? {});
+  const line2 = sumSec179EligibleCostCents(assets, taxYear, deMinimisIds);
   const line3 = limits.sec179PhaseoutStartCents;
   const line4 = clampNonNegative(line2 - line3);
   const line5 = clampNonNegative(line1 - line4);
-  const line8 = sumSec179ElectedCostCents(assets, taxYear, limits.sec179SuvCapCents);
+  const line8 = sumSec179ElectedCostCents(assets, taxYear, limits.sec179SuvCapCents, deMinimisIds);
   const line9 = minBig(line5, line8);
   const line10 = options?.priorSec179CarryforwardCents ?? 0n;
   const line11 = businessIncomeLimitation(line5, options?.taxableIncomeLimitCents);

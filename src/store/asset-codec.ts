@@ -11,8 +11,12 @@ export interface SerializedAsset {
   readonly category: AssetRecord['category'];
   readonly placedInServiceDate: string;
   readonly acquisitionDate?: string;
+  readonly acquiredDate?: string;
   readonly costCents: string;
   readonly propertyClass: AssetRecord['propertyClass'];
+  readonly assetClass?: AssetRecord['assetClass'];
+  readonly isShortTermRental?: boolean;
+  readonly deMinimisSafeHarbor?: boolean;
   readonly taxMethod: AssetRecord['taxMethod'];
   readonly adsRecoveryYears?: number;
   readonly conventionOverride?: AssetRecord['conventionOverride'];
@@ -50,30 +54,22 @@ export interface SerializedAsset {
 }
 
 function serializeOptionalMeta(a: AssetRecord): Partial<SerializedAsset> {
-  return {
-    ...serializeIdentityMeta(a),
-    ...serializeCarryMeta(a),
-  };
-}
-
-function serializeIdentityMeta(a: AssetRecord): Partial<SerializedAsset> {
-  return {
-    ...(a.description !== undefined ? { description: a.description } : {}),
-    ...(a.adsRecoveryYears !== undefined ? { adsRecoveryYears: a.adsRecoveryYears } : {}),
-    ...(a.conventionOverride !== undefined ? { conventionOverride: a.conventionOverride } : {}),
-    ...(a.priorBusinessUseBps !== undefined ? { priorBusinessUseBps: a.priorBusinessUseBps.toString() } : {}),
-    ...(a.exchange1031SourceId !== undefined ? { exchange1031SourceId: a.exchange1031SourceId } : {}),
-    ...(a.acquisitionDate !== undefined ? { acquisitionDate: a.acquisitionDate } : {}),
-  };
-}
-
-function serializeCarryMeta(a: AssetRecord): Partial<SerializedAsset> {
-  return {
-    ...(a.lineageId !== undefined ? { lineageId: a.lineageId } : {}),
-    ...(a.priorAccumulatedCents !== undefined ? { priorAccumulatedCents: a.priorAccumulatedCents.toString() } : {}),
-    ...(a.clientId !== undefined ? { clientId: a.clientId } : {}),
-    ...(a.engagementId !== undefined ? { engagementId: a.engagementId } : {}),
-  };
+  const out: Partial<SerializedAsset> = {};
+  putDefined(out, 'description', a.description);
+  putDefined(out, 'adsRecoveryYears', a.adsRecoveryYears);
+  putDefined(out, 'conventionOverride', a.conventionOverride);
+  putDefined(out, 'priorBusinessUseBps', a.priorBusinessUseBps?.toString());
+  putDefined(out, 'exchange1031SourceId', a.exchange1031SourceId);
+  putDefined(out, 'acquisitionDate', a.acquisitionDate);
+  putDefined(out, 'lineageId', a.lineageId);
+  putDefined(out, 'priorAccumulatedCents', a.priorAccumulatedCents?.toString());
+  putDefined(out, 'clientId', a.clientId);
+  putDefined(out, 'engagementId', a.engagementId);
+  putDefined(out, 'acquiredDate', a.acquiredDate);
+  putDefined(out, 'assetClass', a.assetClass);
+  putDefined(out, 'isShortTermRental', a.isShortTermRental);
+  putDefined(out, 'deMinimisSafeHarbor', a.deMinimisSafeHarbor);
+  return out;
 }
 
 function serializeSubConfigs(a: AssetRecord): Partial<SerializedAsset> {
@@ -130,30 +126,40 @@ export function serializeAsset(a: AssetRecord): SerializedAsset {
 }
 
 function deserializeOptionalMeta(s: SerializedAsset): Partial<AssetRecord> {
-  return {
-    ...deserializeIdentityMeta(s),
-    ...deserializeCarryMeta(s),
-  };
+  const out: Partial<AssetRecord> = {};
+  putDefined(out, 'description', s.description);
+  putDefined(out, 'adsRecoveryYears', s.adsRecoveryYears);
+  putDefined(out, 'conventionOverride', s.conventionOverride);
+  putDefinedBigInt(out, 'priorBusinessUseBps', s.priorBusinessUseBps);
+  putDefined(out, 'exchange1031SourceId', s.exchange1031SourceId);
+  putDefined(out, 'acquisitionDate', s.acquisitionDate);
+  putDefined(out, 'lineageId', s.lineageId);
+  putDefinedBigInt(out, 'priorAccumulatedCents', s.priorAccumulatedCents);
+  putDefined(out, 'clientId', s.clientId);
+  putDefined(out, 'engagementId', s.engagementId);
+  putDefined(out, 'acquiredDate', s.acquiredDate);
+  putDefined(out, 'assetClass', s.assetClass);
+  putDefined(out, 'isShortTermRental', s.isShortTermRental);
+  putDefined(out, 'deMinimisSafeHarbor', s.deMinimisSafeHarbor);
+  return out;
 }
 
-function deserializeIdentityMeta(s: SerializedAsset): Partial<AssetRecord> {
-  return {
-    ...(s.description !== undefined ? { description: s.description } : {}),
-    ...(s.adsRecoveryYears !== undefined ? { adsRecoveryYears: s.adsRecoveryYears } : {}),
-    ...(s.conventionOverride !== undefined ? { conventionOverride: s.conventionOverride } : {}),
-    ...(s.priorBusinessUseBps !== undefined ? { priorBusinessUseBps: BigInt(s.priorBusinessUseBps) } : {}),
-    ...(s.exchange1031SourceId !== undefined ? { exchange1031SourceId: s.exchange1031SourceId } : {}),
-    ...(s.acquisitionDate !== undefined ? { acquisitionDate: s.acquisitionDate } : {}),
-  };
+function putDefined<T extends object, K extends keyof T>(
+  target: { -readonly [P in keyof T]?: T[P] },
+  key: K,
+  value: T[K] | undefined,
+): void {
+  if (value === undefined) return;
+  target[key] = value;
 }
 
-function deserializeCarryMeta(s: SerializedAsset): Partial<AssetRecord> {
-  return {
-    ...(s.lineageId !== undefined ? { lineageId: s.lineageId } : {}),
-    ...(s.priorAccumulatedCents !== undefined ? { priorAccumulatedCents: BigInt(s.priorAccumulatedCents) } : {}),
-    ...(s.clientId !== undefined ? { clientId: s.clientId } : {}),
-    ...(s.engagementId !== undefined ? { engagementId: s.engagementId } : {}),
-  };
+function putDefinedBigInt(
+  target: { priorBusinessUseBps?: bigint; priorAccumulatedCents?: bigint },
+  key: 'priorBusinessUseBps' | 'priorAccumulatedCents',
+  raw: string | undefined,
+): void {
+  if (raw === undefined) return;
+  target[key] = BigInt(raw);
 }
 
 function deserializeSubConfigs(s: SerializedAsset): Partial<AssetRecord> {

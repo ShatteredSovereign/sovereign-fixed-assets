@@ -44,9 +44,9 @@ const HELP_TEXT = `sovereign-fixed-assets (sfa) ${TOOL_VERSION} — deterministi
 
 Usage:
   sfa init [--dir <path>] [--json]
-  sfa add --id <id> --name <name> --date <YYYY-MM-DD> --cost <dollars> [--class 3|5|7|10|15|20|27.5|39] [--sec179 <dollars>] [--dir <path>] [--json]
+  sfa add --id <id> --name <name> --date <YYYY-MM-DD> --cost <dollars> [--class 3|5|7|10|15|20|27.5|39|str-39] [--acquisition-date <YYYY-MM-DD>] [--short-term-rental] [--de-minimis] [--sec179 <dollars>] [--dir <path>] [--json]
   sfa list [--dir <path>] [--json]
-  sfa depreciate --year <YYYY> [--book federal-tax|gaap|amt|state] [--taxable-income <dollars>] [--dir <path>] [--json]
+  sfa depreciate --year <YYYY> [--book federal-tax|gaap|amt|state] [--taxable-income <dollars>] [--de-minimis-election] [--afs] [--bonus-opt-out-classes 5,7] [--dir <path>] [--json]
   sfa project --start <YYYY> [--years 5] [--book federal-tax|gaap|amt|state] [--dir <path>] [--json]
   sfa dispose --id <id> --date <YYYY-MM-DD> --proceeds <dollars> [--partial-pct 100] [--dir <path>] [--json]
   sfa exchange-1031 --id <id> --date <YYYY-MM-DD> --fmv <dollars> [--boot-received 0] [--boot-paid 0] [--replacement-name <name>] [--dir <path>] [--json]

@@ -9,7 +9,7 @@ import { getAmt150DbRates, getMacrsAdsRates } from '../tax-tables/macrs-ads.ts';
 import { getMacrsGdsPersonalRates, type PersonalPropertyClass } from '../tax-tables/macrs-gds.ts';
 import { getMacrsNonresidential39Rates, getMacrsResidential275Rates } from '../tax-tables/macrs-real.ts';
 import { getAnnualTaxLimitsForAsset, type AnnualTaxLimits, type TaxRegime } from '../tax-tables/statutory-limits.ts';
-import { assertSupportedMacrsClass } from './asset-validation.ts';
+import { assertSupportedMacrsClass, resolvedAcquisitionDate } from './asset-validation.ts';
 import { accumulateTaxThroughYear } from './book-tax-accum.ts';
 import { isRealPropertyClass } from './mid-quarter.ts';
 import type { AssetRecord, AssetYearDepreciation, BookType, Convention, DepreciationMethod } from './types.ts';
@@ -30,6 +30,8 @@ export interface TaxBookYearInput {
   readonly sec179AllowedCents: bigint;
   readonly sec179CarryforwardCents: bigint;
   readonly regime: TaxRegime;
+  /** When true, expense the item under Treas. Reg. §1.263(a)-1(f) and skip MACRS. */
+  readonly deMinimisExpensed?: boolean;
 }
 
 /** Compute one year's Federal Tax, AMT, or State depreciation row for an asset. */
@@ -40,8 +42,14 @@ export function computeTaxBookYear(input: TaxBookYearInput): AssetYearDepreciati
   if (targetYear < placed.year) return null;
   const disposedYear = asset.disposal !== undefined ? parseIsoDate(asset.disposal.disposedDate).year : null;
   if (disposedYear !== null && targetYear > disposedYear && isFullTaxDisposal(asset)) return null;
+  if (input.deMinimisExpensed === true) return buildDeMinimisRow(input, placed.year);
 
-  const limits = getAnnualTaxLimitsForAsset(placed.year, regime, asset.acquisitionDate, asset.placedInServiceDate);
+  const limits = getAnnualTaxLimitsForAsset(
+    placed.year,
+    regime,
+    resolvedAcquisitionDate(asset),
+    asset.placedInServiceDate,
+  );
   const bizBasis = mulBps(asset.costCents, asset.businessUseBps);
   const lowBizUse = asset.listedProperty !== 'none' && asset.businessUseBps <= HALF_USE_BPS;
   const sec179 = resolveYear1Sec179(input, bizBasis, lowBizUse);
@@ -179,5 +187,39 @@ function buildTaxRow(b: TaxRowBuildInput): AssetYearDepreciation {
     section280FCapApplied: b.capApplied,
     section280FRecaptureFlag: recaptureFlag,
     sec280fCapCents: b.sec280fCapCents,
+    deMinimisExpenseCents: 0n,
+  };
+}
+
+function buildDeMinimisRow(input: TaxBookYearInput, placedYear: number): AssetYearDepreciation {
+  const { asset, targetYear, book, convention } = input;
+  const bizBasis = mulBps(asset.costCents, asset.businessUseBps);
+  const isY1 = targetYear === placedYear;
+  const expense = isY1 ? bizBasis : 0n;
+  const endingAccum = bizBasis;
+  return {
+    assetId: asset.id,
+    assetName: asset.name,
+    category: asset.category,
+    book,
+    taxYear: targetYear,
+    recoveryYear: targetYear - placedYear + 1,
+    propertyClass: asset.propertyClass,
+    method: asset.taxMethod,
+    convention,
+    originalCostCents: asset.costCents,
+    businessBasisCents: bizBasis,
+    sec179AllowedCents: 0n,
+    sec179CarryforwardCents: 0n,
+    bonusDepreciationCents: 0n,
+    regularDepreciationCents: 0n,
+    totalCurrentDepreciationCents: 0n,
+    priorAccumulatedCents: isY1 ? 0n : bizBasis,
+    endingAccumulatedCents: endingAccum,
+    endingAdjustedBasisCents: 0n,
+    section280FCapApplied: false,
+    section280FRecaptureFlag: false,
+    sec280fCapCents: 0n,
+    deMinimisExpenseCents: expense,
   };
 }

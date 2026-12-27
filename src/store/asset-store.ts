@@ -15,7 +15,13 @@ import {
   writeFileAtomic,
 } from '../core/fs-atomic.ts';
 import { assertNonNegativeCents, BPS_ONE_HUNDRED } from '../core/money.ts';
-import { assertDisposalOnOrAfterPlacedInService, assertSupportedMacrsClass } from '../engine/asset-validation.ts';
+import {
+  assertAcquisitionOnOrBeforePlacedInService,
+  assertDisposalOnOrAfterPlacedInService,
+  assertSupportedMacrsClass,
+  classifyShortTermRentalAsset,
+  resolvedAcquisitionDate,
+} from '../engine/asset-validation.ts';
 import { computeExchange1031, type Exchange1031Input } from '../engine/disposals.ts';
 import type { AssetRecord, DisposalEvent, Exchange1031Result } from '../engine/types.ts';
 import type { TaxRegime } from '../tax-tables/statutory-limits.ts';
@@ -94,11 +100,12 @@ export class FixedAssetsStore {
   /** Add a new fixed asset (enforcing unique ID, valid dates, and RBAC). */
   addAsset(asset: AssetRecord, role: SeatRole = 'owner'): AssetRecord {
     assertWriteAllowed(role);
-    validateAssetInput(asset);
+    const normalized = classifyShortTermRentalAsset(asset);
+    validateAssetInput(normalized);
     const current = this.listAssets();
-    if (current.some((a) => a.id === asset.id)) fail('DUPLICATE_ASSET', `Asset ID already exists: "${asset.id}"`);
-    this.saveAssets([...current, asset]);
-    return asset;
+    if (current.some((a) => a.id === normalized.id)) fail('DUPLICATE_ASSET', `Asset ID already exists: "${normalized.id}"`);
+    this.saveAssets([...current, normalized]);
+    return normalized;
   }
 
   /** Import multiple assets atomically (fails closed on duplicate IDs). */
@@ -106,13 +113,16 @@ export class FixedAssetsStore {
     assertWriteAllowed(role);
     const current = this.listAssets();
     const seen = new Set(current.map((a) => a.id));
+    const normalizedIncoming: AssetRecord[] = [];
     for (const a of incoming) {
-      validateAssetInput(a);
-      if (seen.has(a.id)) fail('DUPLICATE_ASSET', `Duplicate asset ID in import: "${a.id}"`);
-      seen.add(a.id);
+      const normalized = classifyShortTermRentalAsset(a);
+      validateAssetInput(normalized);
+      if (seen.has(normalized.id)) fail('DUPLICATE_ASSET', `Duplicate asset ID in import: "${normalized.id}"`);
+      seen.add(normalized.id);
+      normalizedIncoming.push(normalized);
     }
-    this.saveAssets([...current, ...incoming]);
-    return incoming.length;
+    this.saveAssets([...current, ...normalizedIncoming]);
+    return normalizedIncoming.length;
   }
 
   /** Record a full or partial disposal on an existing asset. */
@@ -187,7 +197,8 @@ function validateAssetInput(asset: AssetRecord): void {
     fail('INVALID_INPUT', 'Asset id and name are required');
   }
   parseIsoDate(asset.placedInServiceDate);
-  if (asset.acquisitionDate !== undefined) parseIsoDate(asset.acquisitionDate);
+  const acquired = resolvedAcquisitionDate(asset);
+  assertAcquisitionOnOrBeforePlacedInService(acquired, asset.placedInServiceDate, asset.id);
   assertSupportedMacrsClass(asset.propertyClass, asset.id);
   assertNonNegativeCents(asset.costCents, 'cost');
   assertNonNegativeCents(asset.sec179RequestedCents, 'sec179Requested');

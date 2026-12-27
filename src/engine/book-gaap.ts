@@ -115,6 +115,7 @@ function buildGaapRow(
     section280FCapApplied: false,
     section280FRecaptureFlag: false,
     sec280fCapCents: 0n,
+    deMinimisExpenseCents: 0n,
   };
 }
 

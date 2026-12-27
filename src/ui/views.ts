@@ -105,7 +105,9 @@ function renderKpiGrid(count: number, s: PortfolioDepreciationResult, mqBadge: s
     + kpi('Active Assets', String(count))
     + kpi('Total Current Depreciation', formatCents(s.totalDepreciationCents))
     + kpi('Section 179 + Bonus', formatCents(s.sec179TotalAllowedCents + s.totalBonusCents))
-    + '<div class="card"><div class="kpi-label">IRS 40% Mid-Quarter Test</div><div style="margin-top:8px">' + mqBadge + '</div></div>'
+    + '<div class="card"><div class="kpi-label">IRS 40% Mid-Quarter Test</div><div style="margin-top:8px">' + mqBadge + '</div>'
+    + '<div class="hint">Q4 ' + formatCents(s.midQuarterTest.q4PersonalPropertyBasisCents) + ' / ' + formatCents(s.midQuarterTest.totalPersonalPropertyBasisCents)
+    + ' · excluded ' + String(s.midQuarterTest.excludedItemsCount) + '</div></div>'
     + '</section>';
 }
 
@@ -129,7 +131,9 @@ function renderScheduleTable(s: PortfolioDepreciationResult): string {
     + '<th>ID</th><th>Asset</th><th>Class / Conv</th><th>Method</th>'
     + '<th class="num">Basis</th><th class="num">Sec. 179</th><th class="num">Bonus</th>'
     + '<th class="num">Current Depr.</th><th class="num">Ending Basis</th>'
-    + '</tr></thead><tbody>' + rowsHtml + '</tbody></table></div></section>';
+    + '</tr></thead><tbody>' + rowsHtml + '</tbody></table></div>'
+    + (s.complianceNotes.length === 0 ? '' : '<p class="hint">' + escapeHtml(s.complianceNotes[0] ?? '') + '</p>')
+    + '</section>';
 }
 
 function renderFormsSummary(f4562: Form4562Workpaper, f4797: Form4797Workpaper): string {
@@ -178,6 +182,7 @@ function renderAddAssetCard(readOnly: boolean, csrf: string): string {
     + '<option value="20">20-yr MACRS</option>'
     + '<option value="27.5">27.5-yr Residential</option>'
     + '<option value="39">39-yr Nonresidential</option>'
+    + '<option value="str-39">STR 39-yr Nonresidential</option>'
     + '</select>'
     + '<input name="sec179" placeholder="Sec. 179 (e.g. 0)" value="0"/>'
     + '<button type="submit">Add Asset</button>'

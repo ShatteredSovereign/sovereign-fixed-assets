@@ -1,6 +1,8 @@
 /**
  * Automatic IRS 40% Mid-Quarter Convention Test (IRC §168(d)(3), Reg. §1.168(d)-1(b)(4)).
- * Excludes 27.5-year residential and 39-year nonresidential real property and amounts expensed under §179.
+ * Excludes 27.5-year residential and 39-year nonresidential real property, amounts expensed
+ * under §179, property placed in service and disposed in the same tax year, and property
+ * expensed under the Treas. Reg. §1.263(a)-1(f) de minimis safe harbor.
  * CPA REVIEW ITEM: confirm the 40% statutory threshold and exclusion rules before taxpayer filing.
  */
 import { parseIsoDate, quarterOfDate } from '../core/dates.ts';
@@ -9,6 +11,11 @@ import type { AssetRecord, Convention, MidQuarterTestResult, PropertyClass } fro
 
 const RESIDENTIAL_CLASS = 27.5;
 const NONRESIDENTIAL_CLASS = 39;
+
+/** Optional MQ-test inputs that do not live on the asset record. */
+export interface MidQuarterTestOptions {
+  readonly deMinimisAssetIds?: ReadonlySet<string>;
+}
 
 /** True for 27.5-year residential or 39-year nonresidential real property. */
 export function isRealPropertyClass(propertyClass: PropertyClass): boolean {
@@ -25,25 +32,50 @@ export function evaluateMidQuarterTest(
   assets: readonly AssetRecord[],
   taxYear: number,
   sec179AllowedByAsset?: ReadonlyMap<string, bigint>,
+  options?: MidQuarterTestOptions,
 ): MidQuarterTestResult {
-  let totalBasis = 0n;
-  let q4Basis = 0n;
-
-  for (const asset of assets) {
-    const testBasis = eligiblePersonalBasisInYear(asset, taxYear, sec179AllowedByAsset);
-    totalBasis += testBasis;
-    if (testBasis > 0n && quarterOfDate(asset.placedInServiceDate) === 4) q4Basis += testBasis;
-  }
-
+  const totals = accumulateMqTotals(assets, taxYear, sec179AllowedByAsset, options);
   const q4PercentageBps =
-    totalBasis === 0n ? 0n : mulDivHalfUp(q4Basis, BPS_ONE_HUNDRED, totalBasis);
+    totals.totalBasis === 0n ? 0n : mulDivHalfUp(totals.q4Basis, BPS_ONE_HUNDRED, totals.totalBasis);
+  const midQuarterTriggered = totals.totalBasis > 0n && totals.q4Basis * 5n > totals.totalBasis * 2n;
   return {
     taxYear,
-    totalPersonalPropertyBasisCents: totalBasis,
-    q4PersonalPropertyBasisCents: q4Basis,
+    totalPersonalPropertyBasisCents: totals.totalBasis,
+    q4PersonalPropertyBasisCents: totals.q4Basis,
     q4PercentageBps,
-    midQuarterTriggered: totalBasis > 0n && q4Basis * 5n > totalBasis * 2n,
+    midQuarterTriggered,
+    conventionApplied: midQuarterTriggered ? 'MQ' : 'HY',
+    excludedItemsCount: totals.excludedItemsCount,
   };
+}
+
+interface MqTotals {
+  totalBasis: bigint;
+  q4Basis: bigint;
+  excludedItemsCount: number;
+}
+
+function accumulateMqTotals(
+  assets: readonly AssetRecord[],
+  taxYear: number,
+  sec179AllowedByAsset: ReadonlyMap<string, bigint> | undefined,
+  options: MidQuarterTestOptions | undefined,
+): MqTotals {
+  const totals: MqTotals = { totalBasis: 0n, q4Basis: 0n, excludedItemsCount: 0 };
+  for (const asset of assets) {
+    addMqAsset(totals, asset, classifyMqAsset(asset, taxYear, sec179AllowedByAsset, options));
+  }
+  return totals;
+}
+
+function addMqAsset(totals: MqTotals, asset: AssetRecord, classified: MqAssetClass): void {
+  if (classified.excluded) totals.excludedItemsCount += 1;
+  totals.totalBasis += classified.testBasis;
+  if (isQ4PersonalBasis(asset, classified.testBasis)) totals.q4Basis += classified.testBasis;
+}
+
+function isQ4PersonalBasis(asset: AssetRecord, testBasis: bigint): boolean {
+  return testBasis > 0n && quarterOfDate(asset.placedInServiceDate) === 4;
 }
 
 /** Resolve the effective IRS MACRS convention for an asset in its acquisition year. */
@@ -57,16 +89,38 @@ export function resolveEffectiveConvention(
   return mqTriggeredByYear.get(placedYear) === true ? 'MQ' : 'HY';
 }
 
-function eligiblePersonalBasisInYear(
+interface MqAssetClass {
+  readonly testBasis: bigint;
+  readonly excluded: boolean;
+}
+
+function classifyMqAsset(
   asset: AssetRecord,
   taxYear: number,
-  sec179AllowedByAsset?: ReadonlyMap<string, bigint>,
-): bigint {
-  if (isRealPropertyClass(asset.propertyClass)) return 0n;
-  if (parseIsoDate(asset.placedInServiceDate).year !== taxYear) return 0n;
-  if (disposedInSameTaxYear(asset, taxYear)) return 0n;
+  sec179AllowedByAsset: ReadonlyMap<string, bigint> | undefined,
+  options: MidQuarterTestOptions | undefined,
+): MqAssetClass {
+  if (parseIsoDate(asset.placedInServiceDate).year !== taxYear) {
+    return { testBasis: 0n, excluded: false };
+  }
+  if (isMqExcludedCurrentYearAsset(asset, taxYear, options)) {
+    return { testBasis: 0n, excluded: true };
+  }
   const bizBasis = mulBps(asset.costCents, asset.businessUseBps);
-  return clampNonNegative(bizBasis - (sec179AllowedByAsset?.get(asset.id) ?? 0n));
+  return {
+    testBasis: clampNonNegative(bizBasis - (sec179AllowedByAsset?.get(asset.id) ?? 0n)),
+    excluded: false,
+  };
+}
+
+function isMqExcludedCurrentYearAsset(
+  asset: AssetRecord,
+  taxYear: number,
+  options: MidQuarterTestOptions | undefined,
+): boolean {
+  if (isRealPropertyClass(asset.propertyClass)) return true;
+  if (disposedInSameTaxYear(asset, taxYear)) return true;
+  return options?.deMinimisAssetIds?.has(asset.id) === true;
 }
 
 /** Treas. Reg. §1.168(d)-1(b)(3): property placed in service and disposed in the same tax year is excluded. */
