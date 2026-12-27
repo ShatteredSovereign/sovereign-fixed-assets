@@ -128,16 +128,16 @@ const PERCENT_BPS_DIGITS = 2;
 
 /**
  * Parse QuickBooks business-use percent into basis points.
- * Blank/omitted cells default to 100%. Accepts `75%`, `75`, and `0.75`.
- * Fail-closed unless `0 < pct <= 100`.
+ * Blank/omitted cells default to 100%. Accepts `75%`, `75`, `0.75`, and `0%`.
+ * Fail-closed unless `0 <= pct <= 100`. Zero is a personal/non-business asset.
  */
 export function parseBusinessUseBps(raw: string, rowIndex: number): bigint {
   const trimmed = raw.trim();
   if (trimmed.length === 0) return BPS_ONE_HUNDRED;
   const parsed = parseBizUseToken(trimmed, rowIndex);
   const bps = businessUseToBps(parsed, rowIndex);
-  if (bps <= 0n || bps > BPS_ONE_HUNDRED) {
-    fail('UNSUPPORTED_CSV', `Row ${rowIndex + 1}: business-use percentage must be greater than 0 and at most 100`);
+  if (bps < 0n || bps > BPS_ONE_HUNDRED) {
+    fail('UNSUPPORTED_CSV', `Row ${rowIndex + 1}: business-use percentage must be between 0 and 100`);
   }
   return bps;
 }

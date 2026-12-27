@@ -2,6 +2,8 @@
 
 ## Setup
 
+Requires Node.js 22.12.0 or newer. Test scripts enable `--experimental-strip-types` so TypeScript tests run on that floor.
+
 ```sh
 npm ci
 npm run verify

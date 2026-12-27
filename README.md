@@ -22,6 +22,8 @@ Works **100% standalone** with any user-chosen local data folder, with zero runt
 
 ## Quick Start (Standalone)
 
+Requires Node.js 22.12.0 or newer.
+
 ```bash
 npm install -g sovereign-fixed-assets
 
