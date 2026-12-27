@@ -28,6 +28,9 @@ const KNOWN_KEYS = new Set([
   'payrollAccountIds',
 ]);
 
+const EIN_DASHED = /^\d{2}-\d{7}$/;
+const EIN_DIGITS = /^\d{9}$/;
+
 /** Parsed shared entity profile plus unknown fields retained for additive writes. */
 export interface EntityProfile {
   readonly schemaVersion: typeof ENTITY_PROFILE_SCHEMA;
@@ -77,7 +80,7 @@ export function parseEntityProfile(raw: unknown): EntityProfile {
   if (schema !== ENTITY_PROFILE_SCHEMA) {
     fail('STORAGE_CORRUPT', `entity-profile.json schemaVersion must be "${ENTITY_PROFILE_SCHEMA}"`);
   }
-  return {
+  return assertEntityProfile({
     schemaVersion: ENTITY_PROFILE_SCHEMA,
     companyId: stringField(obj, 'companyId'),
     legalName: stringField(obj, 'legalName'),
@@ -90,16 +93,41 @@ export function parseEntityProfile(raw: unknown): EntityProfile {
     stateTaxIds: obj['stateTaxIds'] ?? {},
     payrollAccountIds: obj['payrollAccountIds'] ?? {},
     extras: collectExtras(obj),
-  };
+  });
 }
 
 /** Write known fields while preserving unknown keys already on disk. */
 export function writeEntityProfile(workspaceDir: string, input: EntityProfileWriteInput): EntityProfile {
   const existing = readEntityProfile(workspaceDir);
-  const merged = mergeProfile(existing, input);
+  const merged = assertEntityProfile(mergeProfile(existing, input));
   const payload = serializeProfile(merged);
   writeFileAtomic(entityProfilePath(workspaceDir), JSON.stringify(payload, null, 2) + '\n');
   return merged;
+}
+
+/** Last-4 EIN mask (`**-***XXXX`). Never returns the raw EIN. */
+export function maskEin(ein: string): string {
+  const digits = ein.replaceAll(/\D/g, '');
+  if (digits.length < 4) return '**-*******';
+  return `**-***${digits.slice(-4)}`;
+}
+
+/** Human-readable profile summary with the EIN masked to last-4. */
+export function formatEntityProfileSummary(profile: EntityProfile): string {
+  const einPart = profile.ein.length === 0 ? 'EIN none' : `EIN ${maskEin(profile.ein)}`;
+  return `${profile.legalName} [${profile.entityType}] ${einPart}`;
+}
+
+function assertEntityProfile(profile: EntityProfile): EntityProfile {
+  if (profile.legalName.length === 0) fail('STORAGE_CORRUPT', 'entity-profile.json legalName is required');
+  if (profile.entityType.length === 0) fail('STORAGE_CORRUPT', 'entity-profile.json entityType is required');
+  return { ...profile, ein: assertEin(profile.ein) };
+}
+
+function assertEin(ein: string): string {
+  if (ein.length === 0) return '';
+  if (EIN_DASHED.test(ein) || EIN_DIGITS.test(ein)) return ein;
+  fail('STORAGE_CORRUPT', `entity-profile.json EIN is malformed (expected XX-XXXXXXX or 9 digits; ${maskEin(ein)})`);
 }
 
 function mergeProfile(existing: EntityProfile | null, input: EntityProfileWriteInput): EntityProfile {

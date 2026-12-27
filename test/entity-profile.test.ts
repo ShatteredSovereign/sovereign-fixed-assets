@@ -8,6 +8,8 @@ import { FixedAssetError } from '../src/core/errors.ts';
 import { createFixedAssetsModuleAdapter, createStandaloneContext } from '../src/module/contract.ts';
 import {
   ENTITY_PROFILE_SCHEMA,
+  formatEntityProfileSummary,
+  maskEin,
   parseEntityProfile,
   readEntityProfile,
   writeEntityProfile,
@@ -60,7 +62,9 @@ describe('shared entity-profile.json', () => {
       assert.equal(readEntityProfile(dir), null);
       assert.throws(() => parseEntityProfile({ schemaVersion: 'other' }), FixedAssetError);
       assert.throws(() => parseEntityProfile(['nope']), FixedAssetError);
-      assert.throws(() => parseEntityProfile({ schemaVersion: ENTITY_PROFILE_SCHEMA, legalName: 12 }), FixedAssetError);
+      assert.throws(() => parseEntityProfile({ schemaVersion: ENTITY_PROFILE_SCHEMA, legalName: 12, entityType: 'llc' }), FixedAssetError);
+      assert.throws(() => parseEntityProfile({ schemaVersion: ENTITY_PROFILE_SCHEMA, legalName: 'Acme', entityType: '' }), FixedAssetError);
+      assert.throws(() => parseEntityProfile({ schemaVersion: ENTITY_PROFILE_SCHEMA }), FixedAssetError);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -147,7 +151,8 @@ describe('shared entity-profile.json', () => {
       const parsedNulls = parseEntityProfile({
         schemaVersion: ENTITY_PROFILE_SCHEMA,
         companyId: null,
-        legalName: null,
+        legalName: 'Null Co',
+        entityType: 'llc',
         address: null,
         stateTaxIds: null,
         payrollAccountIds: null,
@@ -156,8 +161,8 @@ describe('shared entity-profile.json', () => {
       assert.equal(parsedNulls.address, '');
 
       const base = createStandaloneContext({ dataDir: dir, companyName: 'Override Co', taxYear: 2024 });
-      const empty = parseEntityProfile({ schemaVersion: ENTITY_PROFILE_SCHEMA });
-      const kept = applyEntityProfile(base, empty);
+      const blankName = parseEntityProfile(sampleProfile({ legalName: 'Kept Co' }));
+      const kept = applyEntityProfile(base, { ...blankName, legalName: '' });
       assert.equal(kept.activeCompanyName, 'Override Co');
       const opened = openWorkspaceContext({
         dataDir: dir,
@@ -171,6 +176,45 @@ describe('shared entity-profile.json', () => {
       assert.equal(opened.activeSeatName, 'Pat');
       assert.equal(opened.activeSeatRole, 'read-only');
       assert.equal(opened.taxYear, 2024);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('fails closed on missing identity, malformed EINs, and never echoes a raw EIN', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sfa-profile-ein-'));
+    try {
+      assert.throws(() => writeEntityProfile(dir, { legalName: 'Solo Name' }), FixedAssetError);
+      assert.throws(() => writeEntityProfile(dir, { entityType: 'llc' }), FixedAssetError);
+      assert.throws(
+        () => parseEntityProfile(sampleProfile({ ein: '12345' })),
+        (err: unknown) => {
+          assert.ok(err instanceof FixedAssetError);
+          assert.equal(err.message.includes('12345'), false);
+          assert.ok(err.message.includes('**-***2345'));
+          return true;
+        },
+      );
+      assert.throws(() => parseEntityProfile(sampleProfile({ ein: '12-345678' })), FixedAssetError); // data-guard: allow (synthetic malformed EIN)
+      assert.throws(() => parseEntityProfile(sampleProfile({ ein: '12345678' })), FixedAssetError);
+      assert.throws(() => parseEntityProfile(sampleProfile({ ein: '12-34567890' })), FixedAssetError); // data-guard: allow (synthetic malformed EIN)
+      const dashed = parseEntityProfile(sampleProfile({ ein: '00-0001234' })); // data-guard: allow (synthetic EIN fixture)
+      assert.equal(dashed.ein, '00-0001234'); // data-guard: allow (synthetic EIN fixture)
+      const omitted = parseEntityProfile(sampleProfile({ ein: '' }));
+      assert.equal(omitted.ein, '');
+      const written = writeEntityProfile(dir, {
+        legalName: 'Mask Co',
+        entityType: 'llc',
+        ein: '000001234',
+      });
+      const summary = formatEntityProfileSummary(written);
+      assert.equal(maskEin('000001234'), '**-***1234');
+      assert.equal(maskEin('00-0001234'), '**-***1234'); // data-guard: allow (synthetic EIN fixture)
+      assert.equal(maskEin('12'), '**-*******');
+      assert.ok(summary.includes('**-***1234'));
+      assert.equal(summary.includes('000001234'), false);
+      writeFileSync(join(dir, 'entity-profile.json'), JSON.stringify(sampleProfile({ ein: 'not-an-ein' })));
+      assert.throws(() => readEntityProfile(dir), FixedAssetError);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

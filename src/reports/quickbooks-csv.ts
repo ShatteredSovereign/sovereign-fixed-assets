@@ -15,6 +15,7 @@ import {
   findHeaderRow,
   isSummaryName,
   normalizeHeader,
+  parseBusinessUseBps,
   parseNonNegativeMoney,
   parseOptionalMoney,
   parseQbDate,
@@ -85,8 +86,9 @@ function parseQbAsset(
   const accum = parseOptionalMoney(cellAt(row, cols.accum), rowIndex, 'accumulated depreciation');
   assertAccumNotOverCost(accum, costCents, rowIndex);
   const disposal = parseDisposal(row, cols, rowIndex, date);
+  const businessUseBps = parseBusinessUseBps(cellAt(row, cols.businessUse), rowIndex);
   const warnings = collectRowWarnings(mapping, disposal, rowIndex, id);
-  return { asset: buildAsset(row, cols, { id, name, date, costCents, mapping, method, accum, disposal }), warnings };
+  return { asset: buildAsset(row, cols, { id, name, date, costCents, mapping, method, accum, disposal, businessUseBps }), warnings };
 }
 
 function buildAsset(
@@ -101,6 +103,7 @@ function buildAsset(
     readonly method: ReturnType<typeof mapQuickBooksMethod>;
     readonly accum: bigint | null;
     readonly disposal: DisposalEvent | undefined;
+    readonly businessUseBps: bigint;
   },
 ): AssetRecord {
   const description = cellAt(row, cols.description);
@@ -118,7 +121,7 @@ function buildAsset(
     sec179RequestedCents: 0n,
     bonusOptOut: false,
     listedProperty: fields.mapping.category === 'vehicles' ? 'passenger-auto' : 'none',
-    businessUseBps: 10_000n,
+    businessUseBps: fields.businessUseBps,
     gaap: { method: 'sl', usefulLifeYears: Math.ceil(fields.mapping.propertyClass), salvageValueCents: 0n },
     ...(fields.accum !== null ? { priorAccumulatedCents: fields.accum } : {}),
     ...(fields.disposal !== undefined ? { disposal: fields.disposal } : {}),

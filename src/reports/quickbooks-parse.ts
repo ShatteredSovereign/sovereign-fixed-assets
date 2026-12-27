@@ -3,7 +3,7 @@
  */
 import { parseIsoDate } from '../core/dates.ts';
 import { fail } from '../core/errors.ts';
-import { assertNonNegativeCents, parseMoneyToCents } from '../core/money.ts';
+import { assertNonNegativeCents, BPS_ONE_HUNDRED, parseMoneyToCents } from '../core/money.ts';
 
 /** Resolved QuickBooks CSV column indexes (-1 when absent). */
 export interface QbColumns {
@@ -18,6 +18,7 @@ export interface QbColumns {
   readonly life: number;
   readonly method: number;
   readonly id: number;
+  readonly businessUse: number;
 }
 
 const NAME_ALIASES = ['assetname', 'item', 'name', 'asset'];
@@ -70,6 +71,7 @@ export function resolveQbColumns(headers: readonly string[]): QbColumns {
     life: findHeader(headers, ['usefullife', 'recoveryperiod', 'life', 'macrslife']),
     method: findHeader(headers, ['method', 'depreciationmethod', 'deprmethod']),
     id: findHeader(headers, ['assetid', 'assetnumber', 'itemid', 'id']),
+    businessUse: findHeader(headers, ['businessuse', 'businessusepct', 'businessusepercent', 'business', 'bususe', 'bususepct']),
   };
 }
 
@@ -117,6 +119,73 @@ export function parseNonNegativeMoney(raw: string, rowIndex: number, label: stri
 export function parseOptionalMoney(raw: string, rowIndex: number, label: string): bigint | null {
   if (raw.trim().length === 0) return null;
   return parseNonNegativeMoney(raw, rowIndex, label);
+}
+
+const BIZ_USE_PATTERN = /^(\d+)(?:\.(\d+))?%?$/;
+const BPS_PER_PERCENT = 100n;
+const FRACTION_BPS_DIGITS = 4;
+const PERCENT_BPS_DIGITS = 2;
+
+/**
+ * Parse QuickBooks business-use percent into basis points.
+ * Blank/omitted cells default to 100%. Accepts `75%`, `75`, and `0.75`.
+ * Fail-closed unless `0 < pct <= 100`.
+ */
+export function parseBusinessUseBps(raw: string, rowIndex: number): bigint {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return BPS_ONE_HUNDRED;
+  const parsed = parseBizUseToken(trimmed, rowIndex);
+  const bps = businessUseToBps(parsed, rowIndex);
+  if (bps <= 0n || bps > BPS_ONE_HUNDRED) {
+    fail('UNSUPPORTED_CSV', `Row ${rowIndex + 1}: business-use percentage must be greater than 0 and at most 100`);
+  }
+  return bps;
+}
+
+function parseBizUseToken(
+  trimmed: string,
+  rowIndex: number,
+): { readonly whole: bigint; readonly frac: string; readonly percentMarked: boolean } {
+  if (trimmed.startsWith('-')) {
+    fail('UNSUPPORTED_CSV', `Row ${rowIndex + 1}: business-use percentage cannot be negative`);
+  }
+  const match = BIZ_USE_PATTERN.exec(trimmed);
+  if (match === null) {
+    fail('UNSUPPORTED_CSV', `Row ${rowIndex + 1}: malformed business-use percentage "${trimmed}"`);
+  }
+  return { whole: BigInt(match[1] ?? '0'), frac: match[2] ?? '', percentMarked: trimmed.endsWith('%') };
+}
+
+function businessUseToBps(
+  parsed: { readonly whole: bigint; readonly frac: string; readonly percentMarked: boolean },
+  rowIndex: number,
+): bigint {
+  if (parsed.percentMarked || !isUnitInterval(parsed.whole, parsed.frac)) {
+    return percentDigitsToBps(parsed.whole, parsed.frac, rowIndex);
+  }
+  return fractionDigitsToBps(parsed.whole, parsed.frac, rowIndex);
+}
+
+function isUnitInterval(whole: bigint, frac: string): boolean {
+  if (whole === 0n) return true;
+  if (whole !== 1n) return false;
+  return frac.length === 0 || /^0+$/.test(frac);
+}
+
+function percentDigitsToBps(whole: bigint, frac: string, rowIndex: number): bigint {
+  assertFracDigits(frac, PERCENT_BPS_DIGITS, rowIndex);
+  return whole * BPS_PER_PERCENT + BigInt((frac + '00').slice(0, PERCENT_BPS_DIGITS));
+}
+
+function fractionDigitsToBps(whole: bigint, frac: string, rowIndex: number): bigint {
+  assertFracDigits(frac, FRACTION_BPS_DIGITS, rowIndex);
+  return whole * BPS_ONE_HUNDRED + BigInt((frac + '0000').slice(0, FRACTION_BPS_DIGITS));
+}
+
+function assertFracDigits(frac: string, maxDigits: number, rowIndex: number): void {
+  if (frac.length > maxDigits) {
+    fail('UNSUPPORTED_CSV', `Row ${rowIndex + 1}: business-use percentage has too many decimal places`);
+  }
 }
 
 /** Build a stable QuickBooks asset id from name and placed-in-service date. */

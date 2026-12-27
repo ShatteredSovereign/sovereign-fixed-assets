@@ -31,12 +31,20 @@ describe('core/money', () => {
     assert.equal(parseMoneyToCents('$12,345.67'), 1_234_567n);
     assert.equal(parseMoneyToCents('-500.5'), -50_050n);
     assert.equal(parseMoneyToCents('0'), 0n);
+    assert.equal(parseMoneyToCents('($0.00)'), 0n);
+    assert.equal(parseMoneyToCents('($1,234.56)'), -123_456n);
+    assert.equal(parseMoneyToCents('(1234.56)'), -123_456n);
+    assert.equal(parseMoneyToCents(' ($0.00) '), 0n);
     assert.equal(formatCents(1_234_567n), '$12,345.67');
     assert.equal(formatCents(-50_050n), '-$500.50');
     assert.equal(formatCents(100_000n, false), '1,000.00');
     assert.equal(centsToDecimalString(-12345n), '-123.45');
     assert.throws(() => parseMoneyToCents('abc'), FixedAssetError);
+    assert.throws(() => parseMoneyToCents('()'), FixedAssetError);
+    assert.throws(() => parseMoneyToCents('(-$1.00)'), FixedAssetError);
+    assert.throws(() => parseMoneyToCents('($1,234.567)'), FixedAssetError);
     assert.throws(() => assertNonNegativeCents(-1n, 'cost'), FixedAssetError);
+    assert.throws(() => assertNonNegativeCents(parseMoneyToCents('($1,234.56)'), 'cost'), FixedAssetError);
   });
 
   it('rounds half-up deterministically and guards denominator', () => {

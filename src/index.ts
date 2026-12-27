@@ -107,6 +107,8 @@ export { importQuickBooksFixedAssetCsv, type QuickBooksImportResult, type QuickB
 export {
   ENTITY_PROFILE_FILENAME,
   ENTITY_PROFILE_SCHEMA,
+  formatEntityProfileSummary,
+  maskEin,
   parseEntityProfile,
   readEntityProfile,
   writeEntityProfile,
