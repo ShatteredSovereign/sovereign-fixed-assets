@@ -49,6 +49,7 @@ Usage:
   sfa depreciate --year <YYYY> [--book federal-tax|gaap|amt|state] [--taxable-income <dollars>] [--de-minimis-election] [--afs] [--bonus-opt-out-classes 5,7] [--dir <path>] [--json]
   sfa project --start <YYYY> [--years 5] [--book federal-tax|gaap|amt|state] [--dir <path>] [--json]
   sfa dispose --id <id> --date <YYYY-MM-DD> --proceeds <dollars> [--partial-pct 100] [--dir <path>] [--json]
+    GAAP book SL/DDB: full-month convention (PIS month included, disposal month excluded).
   sfa exchange-1031 --id <id> --date <YYYY-MM-DD> --fmv <dollars> [--boot-received 0] [--boot-paid 0] [--replacement-name <name>] [--replacement-category <category>] [--dir <path>] [--json]
   sfa form-4562 --year <YYYY> [--dir <path>] [--json]
   sfa form-4797 --year <YYYY> [--dir <path>] [--json]

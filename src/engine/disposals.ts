@@ -2,6 +2,9 @@
  * Asset Disposals, IRC §1245 & §1250 Depreciation Recapture.
  * Supports full and partial disposals. GAAP book gain/loss is reported
  * alongside the federal-tax Form 4797 realized amount.
+ * GAAP SL/DDB uses the full-month convention: include the placed-in-service
+ * month and exclude the disposal month when measuring disposal-year book
+ * depreciation and `gaapRealizedGainLossCents`.
  */
 import { compareIsoDates, isLongTermHolding, parseIsoDate } from '../core/dates.ts';
 import { fail } from '../core/errors.ts';

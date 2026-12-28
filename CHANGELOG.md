@@ -22,6 +22,7 @@
 
 ### Fixed
 
+- GAAP book straight-line and DDB now exclude the disposal month under a full-month convention (placed-in-service month included, day of month ignored). Mid-year disposals no longer take an extra month of book depreciation, so disposal-year amounts, accumulated depreciation, adjusted basis, and `gaapRealizedGainLossCents` prorate by months held before disposal. IRS Pub. 946 MACRS tables are unchanged.
 - Same-year placed-in-service and disposal (Treas. Reg. §1.168(d)-1(b)(3)(ii)): property fully disposed of in the year it is placed in service takes `$0.00` MACRS/tax depreciation, is excluded from Form 4562 totals, and realizes gain/loss from original tax basis.
 - IRC §1031 exchanges of 27.5/39-year real property now compute relinquished adjusted basis using disposal-year mid-month depreciation through the month of exchange (for example, 5.5 months for a June exchange). The replacement asset keeps the relinquished category unless `--replacement-category` overrides it. CLI `sfa add` defaults 39-year/STR property to `commercial-building` and 27.5-year property to `residential-building`.
 - `sfa add --listed` and ledger writes reject unknown IRC §280F listed-property values (such as `auto` or `banana`) and list the valid tokens: `none`, `passenger-auto`, `heavy-suv`, `other-listed`.
