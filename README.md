@@ -24,12 +24,18 @@ Works **100% standalone** with any user-chosen local data folder, with zero runt
 - **Standalone CLI (`sfa`) + Local Web UI**: Loopback-only (`127.0.0.1`) dashboard in the Sovereign Flagship Design System: Dark Obsidian by default with a Crisp Paper-Light toggle remembered in this browser, `tabular-nums`, the original 4-pointed Sovereign Crown emblem, Ctrl+K quick jump, MACRS / Section 179 / Bonus schedules, Book-vs-Tax comparison, Form 4562 summary, a replayable onboarding tutorial (Replay Tutorial in the header), and RBAC seat-role enforcement.
 - **Offline license activation**: Paste a `SOV1` key with `sfa license activate` or the local License & Updates panel. Verification uses the embedded Infinite Systems LLC Ed25519 public key, stays on this computer, and stores only PII-free activation metadata.
 
+> **Source-Available for public code audit, math verification, and non-commercial evaluation.** This repository is part of Sovereign Suite, which is commercial software, not a free MIT npm package. For production or commercial use, get the official Sovereign Suite desktop installer and a license at https://infinitesystems.org.
+
 ## Quick Start (Standalone)
 
 Requires Node.js 22.12.0 or newer.
 
 ```bash
-npm install -g sovereign-fixed-assets
+git clone https://github.com/ShatteredSovereign/sovereign-fixed-assets.git
+cd sovereign-fixed-assets
+npm ci
+npm run build
+npm link   # puts the sfa command on your PATH for local evaluation
 
 # Initialize a ledger in any user-chosen folder
 sfa init --dir ./my-assets
