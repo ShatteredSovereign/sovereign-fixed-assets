@@ -87,7 +87,7 @@ npm run stress   # 2,500-asset multi-book + 5-yr projection + Form 4562 + GL str
 
 ## Part of Infinite Systems
 
-This repository is the MIT source for Sovereign Fixed Assets, the desktop-first fixed assets and depreciation module from Infinite Systems. The desktop edition uses **BYOK AI**: you bring your own API key when you want assisted work. Depreciation, forms, and journal entries stay deterministic.
+This repository is the public, source-available source for Sovereign Fixed Assets, the desktop-first fixed assets and depreciation module from Infinite Systems. The desktop edition uses **BYOK AI**: you bring your own API key when you want assisted work. Depreciation, forms, and journal entries stay deterministic.
 
 - [Desktop product page](https://infinitesystems.org/products/fixed-assets)
 - [Live interactive browser sandbox](https://infinitesystems.org/demo/fixed-assets) (no signup required)
@@ -97,4 +97,6 @@ This repository is the MIT source for Sovereign Fixed Assets, the desktop-first 
 
 ## License
 
-MIT. Copyright (c) Tyler Tolbert / Infinite Systems LLC.
+**Source-Available (Infinite Systems Commercial License)** — public and auditable for inspection and math verification; production/commercial use requires a Sovereign Suite license from https://infinitesystems.org.
+
+Copyright (c) 2026 Infinite Systems, LLC. See [LICENSE](LICENSE).
