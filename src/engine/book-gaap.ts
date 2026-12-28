@@ -2,6 +2,12 @@
  * GAAP Book Depreciation Engine: Straight-Line (SL), Double-Declining Balance (DDB
  * with automatic switch to SL), and Units of Production (UOP).
  * Uses exact integer cents and never depreciates below salvage value.
+ *
+ * GAAP monthly convention (SL and DDB): full-month, day-of-month ignored.
+ * The placed-in-service month is included. The disposal month is excluded, so
+ * mid-year disposals prorate by months held before the disposal month
+ * (August disposal → 7/12; January 1 disposal → 0/12; December 31 → 11/12).
+ * This is independent of MACRS HY/MQ/MM tax conventions.
  */
 import { monthOfDate, parseIsoDate } from '../core/dates.ts';
 import { clampNonNegative, minBig, mulBps, mulDivHalfUp } from '../core/money.ts';
@@ -122,12 +128,20 @@ function buildGaapRow(
 function activeMonthsInYear(asset: AssetRecord, year: number): number {
   const placed = parseIsoDate(asset.placedInServiceDate);
   const startMonth = year === placed.year ? monthOfDate(asset.placedInServiceDate) : 1;
-  let endMonth = MONTHS_PER_YEAR;
-  if (asset.disposal !== undefined && isFullDisposal(asset)) {
-    const disp = parseIsoDate(asset.disposal.disposedDate);
-    if (disp.year === year) endMonth = disp.month;
-  }
-  return Math.max(0, endMonth - startMonth + 1);
+  return Math.max(0, gaapLastDepreciableMonth(asset, year, true) - startMonth + 1);
+}
+
+/**
+ * Last calendar month that earns GAAP SL/DDB depreciation in `year`.
+ * Full-month convention: include the PIS month; exclude the disposal month.
+ * Partial disposals keep the retained share in service through December.
+ */
+function gaapLastDepreciableMonth(asset: AssetRecord, year: number, fullDisposalOnly: boolean): number {
+  if (asset.disposal === undefined) return MONTHS_PER_YEAR;
+  if (fullDisposalOnly && !isFullDisposal(asset)) return MONTHS_PER_YEAR;
+  const disp = parseIsoDate(asset.disposal.disposedDate);
+  if (disp.year !== year) return MONTHS_PER_YEAR;
+  return disp.month - 1;
 }
 
 function computeRawGaapForYear(c: GaapYearCtx): bigint {
@@ -145,10 +159,9 @@ function computeRawGaapForYear(c: GaapYearCtx): bigint {
 function blendPartialDisposalMonths(c: GaapYearCtx, fullYearDepr: bigint): bigint {
   const disposedYear = disposedYearOf(c.asset);
   if (disposedYear !== c.year || isFullDisposal(c.asset) || c.asset.disposal === undefined) return fullYearDepr;
-  const dispMonth = parseIsoDate(c.asset.disposal.disposedDate).month;
   const placed = parseIsoDate(c.asset.placedInServiceDate);
   const startMonth = c.year === placed.year ? monthOfDate(c.asset.placedInServiceDate) : 1;
-  const disposedMonths = Math.max(0, dispMonth - startMonth + 1);
+  const disposedMonths = Math.max(0, gaapLastDepreciableMonth(c.asset, c.year, false) - startMonth + 1);
   const shortDepr = mulDivHalfUp(fullYearDepr, BigInt(disposedMonths), BigInt(c.activeMonths));
   const disposedBps = c.asset.disposal.disposedPortionBps;
   return mulBps(fullYearDepr, FULL_DISPOSAL_BPS - disposedBps) + mulBps(shortDepr, disposedBps);

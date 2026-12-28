@@ -271,6 +271,10 @@ export interface DisposalCalculation {
   readonly gaapAccumulatedDeprCents: bigint;
   /** GAAP book adjusted basis of the disposed portion. */
   readonly gaapAdjustedBasisCents: bigint;
-  /** GAAP book realized gain (positive) or loss (negative) on disposal. */
+  /**
+   * GAAP book realized gain (positive) or loss (negative) on disposal.
+   * Book depreciation uses the full-month convention: PIS month included,
+   * disposal month excluded.
+   */
   readonly gaapRealizedGainLossCents: bigint;
 }
