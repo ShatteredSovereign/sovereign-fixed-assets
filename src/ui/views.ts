@@ -69,7 +69,8 @@ export function renderDashboardHtml(data: DashboardRenderInput): string {
 
 function renderContextLine(data: DashboardRenderInput): string {
   const ctx = data.context;
-  return '<p class="hint" id="context-line">Seat: ' + escapeHtml(ctx.activeSeatName) + ' (' + escapeHtml(ctx.activeSeatRole) + ') · Contract: sovereign.module.v1 · sovereign.fixed-assets.v1 · Data: ' + escapeHtml(data.storageDir) + profileBits(ctx) + '</p>';
+  const role = ctx.activeSeatRole.charAt(0).toUpperCase() + ctx.activeSeatRole.slice(1).replaceAll('_', ' ');
+  return '<div class="hint asset-context" id="context-line"><span>Signed in as ' + escapeHtml(ctx.activeSeatName) + (ctx.activeSeatName.toLowerCase().includes(role.toLowerCase()) ? '' : ' (' + escapeHtml(role) + ')') + profileBits(ctx) + '</span><span class="asset-context-path" title="' + escapeHtml(data.storageDir) + '">Saved in: ' + escapeHtml(data.storageDir) + '</span></div>';
 }
 
 function profileBits(ctx: DashboardRenderInput['context']): string {
@@ -93,7 +94,7 @@ function renderBookNav(activeBook: BookType): string {
       return '<a href="/?book=' + id + '"' + cls + '>' + label + '</a>';
     })
     .join('');
-  return '<nav class="nav" id="books" aria-label="Depreciation books">' + links + '<a href="/api/form-4562" target="_blank" rel="noopener">Form 4562 JSON</a><a href="/api/form-4797" target="_blank" rel="noopener">Form 4797 JSON</a><a href="/api/gl-sync" target="_blank" rel="noopener">GL Sync JSON</a></nav>';
+  return '<nav class="nav" id="books" aria-label="Depreciation books">' + links + '<a href="/api/form-4562" target="_blank" rel="noopener">Export Form 4562</a><a href="/api/form-4797" target="_blank" rel="noopener">Export Form 4797</a><a href="/api/gl-sync" target="_blank" rel="noopener">Export to General Ledger</a></nav>';
 }
 
 function kpi(label: string, valueHtml: string): string {
