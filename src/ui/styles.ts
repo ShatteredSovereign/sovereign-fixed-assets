@@ -28,7 +28,7 @@ const BASE_CSS = [
   '.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:24px;}',
   '.card,.panel{background:var(--bg-surface);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:18px;}',
   '.kpi-gold{border-color:var(--border-strong);}',
-  '.kpi-label{color:var(--ink-muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;}',
+  '.kpi-label{min-height:2.6em;line-height:1.3;color:var(--ink-muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;}',
   '.kpi-val{font-size:1.6rem;font-weight:700;margin:6px 0 4px;font-variant-numeric:tabular-nums;color:var(--gold);}',
   '.kpi-sub{color:var(--ink-2);font-size:.85rem;}',
   'h2{margin:0 0 12px;font-size:.95rem;color:var(--ink);border-left:3px solid var(--accent);padding-left:10px;text-transform:uppercase;letter-spacing:.04em;}',

@@ -70,7 +70,7 @@ export function renderDashboardHtml(data: DashboardRenderInput): string {
 function renderContextLine(data: DashboardRenderInput): string {
   const ctx = data.context;
   const role = ctx.activeSeatRole.charAt(0).toUpperCase() + ctx.activeSeatRole.slice(1).replaceAll('_', ' ');
-  return '<div class="hint asset-context" id="context-line"><span>Signed in as ' + escapeHtml(ctx.activeSeatName) + (ctx.activeSeatName.toLowerCase().includes(role.toLowerCase()) ? '' : ' (' + escapeHtml(role) + ')') + profileBits(ctx) + '</span><span class="asset-context-path" title="' + escapeHtml(data.storageDir) + '">Saved in: ' + escapeHtml(data.storageDir) + '</span></div>';
+  return '<div class="hint asset-context" id="context-line"><span>Signed in as ' + escapeHtml(ctx.activeSeatName) + (ctx.activeSeatName.toLowerCase().includes(role.toLowerCase()) ? '' : ' (' + escapeHtml(role) + ')') + profileBits(ctx) + '</span><span class="asset-context-path">Saved in your Data Folder</span></div>';
 }
 
 function profileBits(ctx: DashboardRenderInput['context']): string {
