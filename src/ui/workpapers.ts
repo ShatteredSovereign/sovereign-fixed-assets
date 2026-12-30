@@ -36,6 +36,7 @@ export function renderForm4562Html(wp: Form4562Workpaper): string {
       + ' personal-property basis. Items excluded: ' + String(mq.excludedItemsCount) + '.</p>',
     partITable(wp),
     lineRow('Part II line 14 special depreciation allowance (bonus)', wp.partII.line14SpecialAllowanceBonusCents),
+    '<p class="hint">Line 14 excludes listed-property bonus. That amount is included in Part V listed property.</p>',
     partIIITable(wp),
     lineRow('Part IV line 21 listed property', wp.partIV.line21ListedPropertyCents),
     lineRow('Part IV line 22 total deduction', wp.partIV.line22TotalDeductionCents),

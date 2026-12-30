@@ -58,6 +58,7 @@ export function disposalReasonLabel(reason: DisposalEvent['reason']): string {
 }
 
 /** Class and convention text for schedule rows, for example `5-year · Half-year`. */
-export function classConventionLabel(propertyClass: number, convention: string): string {
+export function classConventionLabel(propertyClass: number, convention: string, book?: string): string {
+  if (book === 'gaap') return String(propertyClass) + '-year · Full-month';
   return String(propertyClass) + '-year · ' + conventionLabel(convention);
 }

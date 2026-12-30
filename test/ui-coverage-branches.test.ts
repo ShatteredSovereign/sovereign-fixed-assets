@@ -67,6 +67,7 @@ describe('UI field parsing and labels', () => {
     assert.equal(listedPropertyLabel('heavy-suv'), 'Heavy SUV');
     assert.equal(disposalReasonLabel('casualty'), 'Casualty or theft');
     assert.equal(classConventionLabel(5, 'MQ'), '5-year · Mid-quarter');
+    assert.equal(classConventionLabel(39, 'MM', 'gaap'), '39-year · Full-month');
     assert.ok(labeledInput({ id: 'x', name: 'x', label: 'X', required: true, hint: 'h', inputMode: 'decimal', readOnly: true }).includes('readonly'));
     assert.ok(labeledCheckbox({ id: 'c', name: 'c', label: 'C', checked: true }).includes('checked'));
   });

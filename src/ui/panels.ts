@@ -118,7 +118,7 @@ export const FIXED_ASSETS_EXTRA_CSS = [
   '.field-check{justify-content:flex-end;}',
   '.field-check label{display:flex;align-items:center;gap:8px;font-weight:500;}',
   '.field-submit{justify-content:flex-end;}',
-  'input,select{background:var(--bg-canvas);color:var(--ink);border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-size:.82rem;font-family:inherit;}',
+  'input,select{width:100%;background:var(--bg-canvas);color:var(--ink);border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-size:.82rem;font-family:inherit;}',
   'button[type="submit"]{background:var(--accent);color:var(--bg-canvas);border-color:var(--accent);font-weight:600;}',
   '.btn-danger{background:var(--danger);color:#fff;border-color:var(--danger);}',
   '.detail-card{margin-top:14px;padding:12px;border:1px solid var(--border);border-radius:8px;}',
