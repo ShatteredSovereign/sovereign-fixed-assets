@@ -126,12 +126,40 @@ export class FixedAssetsStore {
     return normalizedIncoming.length;
   }
 
+  /** Replace an existing asset, keeping its ID. Disposal history is preserved unless the caller supplies a new event. */
+  updateAsset(assetId: string, next: AssetRecord, role: SeatRole = 'owner'): AssetRecord {
+    assertWriteAllowed(role);
+    if (next.id !== assetId) fail('INVALID_INPUT', 'Asset ID cannot be changed');
+    const current = this.listAssets();
+    const idx = current.findIndex((a) => a.id === assetId);
+    const existing = idx >= 0 ? current[idx] : undefined;
+    if (existing === undefined) fail('ASSET_NOT_FOUND', `Asset not found: "${assetId}"`);
+    const merged = mergeUpdatedAsset(existing, next);
+    const normalized = classifyShortTermRentalAsset(merged);
+    validateAssetInput(normalized);
+    const copy = [...current];
+    copy[idx] = normalized;
+    this.saveAssets(copy);
+    return normalized;
+  }
+
+  /** Remove an asset from the register. */
+  removeAsset(assetId: string, role: SeatRole = 'owner'): void {
+    assertWriteAllowed(role);
+    const current = this.listAssets();
+    if (!current.some((a) => a.id === assetId)) fail('ASSET_NOT_FOUND', `Asset not found: "${assetId}"`);
+    this.saveAssets(current.filter((a) => a.id !== assetId));
+  }
+
   /** Record a full or partial disposal on an existing asset. */
   recordDisposal(assetId: string, disposal: DisposalEvent, role: SeatRole = 'owner'): AssetRecord {
     assertWriteAllowed(role);
     parseIsoDate(disposal.disposedDate);
     assertNonNegativeCents(disposal.proceedsCents, 'proceeds');
     assertNonNegativeCents(disposal.sellingExpensesCents, 'selling expenses');
+    if (disposal.disposedPortionBps <= 0n || disposal.disposedPortionBps > BPS_ONE_HUNDRED) {
+      fail('INVALID_RATE', 'Disposed portion must be greater than 0% and at most 100%');
+    }
     const current = this.listAssets();
     const idx = current.findIndex((a) => a.id === assetId);
     const target = idx >= 0 ? current[idx] : undefined;
@@ -187,6 +215,34 @@ export class FixedAssetsStore {
     writeFileAtomic(this.ledgerPath, json);
     writeFileAtomic(this.checksumPath, sha256Hex(json) + '\n');
   }
+}
+
+function mergeUpdatedAsset(existing: AssetRecord, next: AssetRecord): AssetRecord {
+  return {
+    ...keepExistingMeta(existing, next),
+    ...next,
+    id: existing.id,
+  };
+}
+
+function keepExistingMeta(existing: AssetRecord, next: AssetRecord): Partial<AssetRecord> {
+  const kept: Partial<AssetRecord> = {};
+  assignIfMissing(kept, 'disposal', next.disposal, existing.disposal);
+  assignIfMissing(kept, 'exchange1031SourceId', next.exchange1031SourceId, existing.exchange1031SourceId);
+  assignIfMissing(kept, 'lineageId', next.lineageId, existing.lineageId);
+  assignIfMissing(kept, 'clientId', next.clientId, existing.clientId);
+  assignIfMissing(kept, 'engagementId', next.engagementId, existing.engagementId);
+  return kept;
+}
+
+function assignIfMissing<K extends keyof AssetRecord>(
+  target: Partial<AssetRecord>,
+  key: K,
+  nextValue: AssetRecord[K] | undefined,
+  existingValue: AssetRecord[K] | undefined,
+): void {
+  if (nextValue !== undefined || existingValue === undefined) return;
+  target[key] = existingValue;
 }
 
 function assertWriteAllowed(role: SeatRole): void {

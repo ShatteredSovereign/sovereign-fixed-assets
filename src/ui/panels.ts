@@ -20,14 +20,14 @@ function projectionRows(results: readonly PortfolioDepreciationResult[]): string
     return '<tr><td colspan="6" class="muted">No assets to project yet.</td></tr>';
   }
   return results
-    .map((r) => '<tr><td>FY' + String(r.taxYear) + '</td><td class="num">' + formatCents(r.sec179TotalAllowedCents) + '</td><td class="num">' + formatCents(r.totalBonusCents) + '</td><td class="num">' + formatCents(r.totalRegularDepreciationCents) + '</td><td class="num emerald">' + formatCents(r.totalDepreciationCents) + '</td><td class="num">' + formatCents(r.sec179CarryforwardOutCents) + '</td></tr>')
+    .map((r) => '<tr><td class="nowrap">FY' + String(r.taxYear) + '</td><td class="num" data-cpa-numeric>' + formatCents(r.sec179TotalAllowedCents) + '</td><td class="num" data-cpa-numeric>' + formatCents(r.totalBonusCents) + '</td><td class="num" data-cpa-numeric>' + formatCents(r.totalRegularDepreciationCents) + '</td><td class="num emerald" data-cpa-numeric>' + formatCents(r.totalDepreciationCents) + '</td><td class="num" data-cpa-numeric>' + formatCents(r.sec179CarryforwardOutCents) + '</td></tr>')
     .join('');
 }
 
 function projectionTable(results: readonly PortfolioDepreciationResult[], book: string, hidden: boolean): string {
   return [
     '<div class="proj-detail" data-proj-book="' + book + '"' + (hidden ? ' hidden' : '') + '>',
-    '<div class="table-wrap"><table><thead><tr><th>Year</th><th class="num">Sec. 179</th><th class="num">Bonus</th><th class="num">Regular MACRS / Book</th><th class="num">Total Deduction</th><th class="num">Sec. 179 Carryforward</th></tr></thead><tbody>',
+    '<div class="table-wrap"><table class="data-table"><thead><tr><th>Year</th><th class="num">Sec. 179</th><th class="num">Bonus</th><th class="num">Regular MACRS / Book</th><th class="num">Total Deduction</th><th class="num">Sec. 179 Carryforward</th></tr></thead><tbody>',
     projectionRows(results),
     '</tbody></table></div></div>',
   ].join('');
@@ -74,15 +74,15 @@ export function renderBookVsTaxPanel(assets: readonly AssetRecord[], taxYear: nu
   const body = rows.length === 0
     ? '<tr><td colspan="5" class="muted">No assets to compare yet.</td></tr>'
     : rows
-      .map((r) => '<tr><td>' + escapeHtml(r.assetId) + '</td><td>' + escapeHtml(r.assetName) + '</td><td class="num">' + formatCents(r.bookCents) + '</td><td class="num">' + formatCents(r.taxCents) + '</td><td class="num">' + formatCents(r.bookCents - r.taxCents) + '</td></tr>')
+      .map((r) => '<tr><td class="id-cell">' + escapeHtml(r.assetId) + '</td><td>' + escapeHtml(r.assetName) + '</td><td class="num" data-cpa-numeric>' + formatCents(r.bookCents) + '</td><td class="num" data-cpa-numeric>' + formatCents(r.taxCents) + '</td><td class="num" data-cpa-numeric>' + formatCents(r.bookCents - r.taxCents) + '</td></tr>')
       .join('');
   const bookTotal = sumBig(rows.map((r) => r.bookCents));
   const taxTotal = sumBig(rows.map((r) => r.taxCents));
   return [
     '<section class="panel" id="book-vs-tax"><h2>Book vs Tax Depreciation (FY' + String(taxYear) + ')</h2>',
-    '<div class="table-wrap"><table><thead><tr><th>ID</th><th>Asset</th><th class="num">GAAP Book</th><th class="num">Federal Tax</th><th class="num">Book − Tax</th></tr></thead><tbody>',
+    '<div class="table-wrap"><table class="data-table"><thead><tr><th class="id-cell">ID</th><th>Asset</th><th class="num">GAAP Book</th><th class="num">Federal Tax</th><th class="num">Book − Tax</th></tr></thead><tbody>',
     body,
-    '<tr><th>Total</th><th></th><th class="num">' + formatCents(bookTotal) + '</th><th class="num">' + formatCents(taxTotal) + '</th><th class="num">' + formatCents(bookTotal - taxTotal) + '</th></tr>',
+    '<tr><th>Total</th><th></th><th class="num" data-cpa-numeric>' + formatCents(bookTotal) + '</th><th class="num" data-cpa-numeric>' + formatCents(taxTotal) + '</th><th class="num" data-cpa-numeric>' + formatCents(bookTotal - taxTotal) + '</th></tr>',
     '</tbody></table></div>',
     '<p class="hint">Difference is GAAP book depreciation minus federal tax depreciation for the current year. Positive means book depreciation exceeds tax.</p>',
     '</section>',
@@ -112,9 +112,21 @@ export const FIXED_ASSETS_EXTRA_CSS = [
   '.nav{display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap;}',
   '.nav a{color:var(--ink);text-decoration:none;padding:7px 14px;border-radius:8px;background:var(--bg-surface);border:1px solid var(--border);font-size:.82rem;}',
   '.nav a.active{border-color:var(--accent);color:var(--gold);background:var(--bg-subtle);}',
-  'form.inline{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;}',
+  'form.inline,form.stack-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;}',
+  '.field{display:flex;flex-direction:column;gap:4px;min-width:0;}',
+  '.field label{font-size:.78rem;color:var(--ink-2);font-weight:600;}',
+  '.field-check{justify-content:flex-end;}',
+  '.field-check label{display:flex;align-items:center;gap:8px;font-weight:500;}',
+  '.field-submit{justify-content:flex-end;}',
   'input,select{background:var(--bg-canvas);color:var(--ink);border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-size:.82rem;font-family:inherit;}',
   'button[type="submit"]{background:var(--accent);color:var(--bg-canvas);border-color:var(--accent);font-weight:600;}',
+  '.btn-danger{background:var(--danger);color:#fff;border-color:var(--danger);}',
+  '.detail-card{margin-top:14px;padding:12px;border:1px solid var(--border);border-radius:8px;}',
+  '.detail-line{display:grid;grid-template-columns:minmax(140px,32%) minmax(0,1fr);gap:8px;padding:4px 0;border-bottom:1px solid var(--border);}',
+  '.detail-label{color:var(--ink-muted);font-weight:600;}',
+  '.actions-cell{white-space:nowrap;}',
+  '.actions-cell a{color:var(--gold);}',
+  '.remove-form{margin-top:12px;}',
   '.hint.err{color:var(--danger);}',
   '#license-activate-form{display:grid;gap:10px;margin-top:12px;}',
   '#license-key{width:100%;}',

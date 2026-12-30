@@ -25,9 +25,11 @@ const JUMP_TARGETS: readonly JumpTarget[] = [
   { id: 'projection', label: 'MACRS / Section 179 / Bonus Schedules', keywords: 'projection multi-year recovery 179 bonus' },
   { id: 'book-vs-tax', label: 'Book vs Tax Depreciation', keywords: 'gaap book tax difference comparison' },
   { id: 'forms', label: 'Form 4562 / 4797 Summary', keywords: '4562 4797 recapture 1231' },
-  { id: 'asset-register', label: 'Asset Register', keywords: 'add asset quick register' },
-  { id: 'csv-import', label: 'Import CSV', keywords: 'quickbooks csv import upload drop' },
-  { id: 'gl-export', label: 'GL Export', keywords: 'gl export journal depreciation 6800 1510' },
+  { id: 'asset-register', label: 'Asset Register', keywords: 'add edit remove view asset register bonus listed vehicle' },
+  { id: 'dispose-asset', label: 'Dispose of an asset', keywords: 'dispose sale retirement partial disposition' },
+  { id: 'exchange-1031', label: 'Section 1031 exchange', keywords: '1031 like-kind exchange real property' },
+  { id: 'csv-import', label: 'Import spreadsheet', keywords: 'quickbooks csv import upload drop' },
+  { id: 'gl-export', label: 'General ledger export', keywords: 'gl export journal depreciation 6800 1510' },
   { id: 'license-updates', label: 'License & Updates', keywords: 'license sov1 activate seats updates' },
 ];
 
