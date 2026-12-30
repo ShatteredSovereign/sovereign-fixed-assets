@@ -6,60 +6,28 @@
  */
 import { parseIsoDate } from '../core/dates.ts';
 import { sha256Hex } from '../core/fs-atomic.ts';
-import { calculateDisposal } from '../engine/disposals.ts';
 import { runPortfolioDepreciation } from '../engine/portfolio.ts';
 import type { AssetCategory, AssetRecord, BookType } from '../engine/types.ts';
 import type { TaxRegime } from '../tax-tables/statutory-limits.ts';
-import { glAssetAccountPair } from './gl-category-accounts.ts';
+import { buildDisposalEntry } from './gl-disposal.ts';
+import { buildExchange1031Entry } from './gl-exchange.ts';
 
-/** Single debit or credit line inside a GL journal entry. */
-export interface GlJournalLine {
-  readonly accountCode: string;
-  readonly accountName: string;
-  readonly debitCents: bigint;
-  readonly creditCents: bigint;
-  readonly memo: string;
-}
-
-/** Balanced double-entry journal entry with deterministic idempotency key. */
-export interface GlJournalEntry {
-  readonly idempotencyKey: string;
-  readonly date: string;
-  readonly reference: string;
-  readonly memo: string;
-  readonly lines: readonly GlJournalLine[];
-  readonly totalDebitsCents: bigint;
-  readonly totalCreditsCents: bigint;
-}
-
-/** Export payload consumable by sovereign-accounting or any external GL. */
-export interface GlSyncBatch {
-  readonly contract: 'sovereign.gl-batch.v1';
-  readonly sourceModule: 'sovereign.fixed-assets.v1';
-  readonly taxYear: number;
-  readonly book: BookType;
-  readonly entries: readonly GlJournalEntry[];
-  readonly totalDebitsCents: bigint;
-  readonly totalCreditsCents: bigint;
-  readonly balanced: boolean;
-}
-
-/** Resolved GL account code and display name. */
-export interface GlAccountRef {
-  readonly accountCode: string;
-  readonly accountName: string;
-}
-
-/** Optional CPA overrides for depreciation expense and accumulated depreciation. */
-export interface GlSyncAccountOverrides {
-  readonly depreciationAccount?: string;
-  readonly accumDeprAccount?: string;
-}
-
-/** Optional book-run settings and GL account overrides for `buildGlSyncBatch`. */
-export interface GlSyncBatchOptions extends GlSyncAccountOverrides {
-  readonly regime?: TaxRegime;
-}
+export type {
+  GlAccountRef,
+  GlJournalEntry,
+  GlJournalLine,
+  GlSyncAccountOverrides,
+  GlSyncBatch,
+  GlSyncBatchOptions,
+} from './gl-types.ts';
+import type {
+  GlAccountRef,
+  GlJournalEntry,
+  GlJournalLine,
+  GlSyncAccountOverrides,
+  GlSyncBatch,
+  GlSyncBatchOptions,
+} from './gl-types.ts';
 
 /** Default depreciation-expense account aligned to sovereign-accounting (not 6500 Travel and Meals). */
 export const DEFAULT_DEPRECIATION_EXPENSE: GlAccountRef = {
@@ -116,7 +84,7 @@ export function buildGlSyncBatch(
   const entries: GlJournalEntry[] = [];
   const deprEntry = buildDepreciationEntry(assets, taxYear, { book, regime, ...resolved });
   if (deprEntry !== null) entries.push(deprEntry);
-  appendYearDisposals(entries, assets, { taxYear, regime, accum: resolved.accum });
+  appendYearDisposals(entries, assets, { taxYear, regime, accum: resolved.accum, book });
 
   let totalDr = 0n;
   let totalCr = 0n;
@@ -140,13 +108,24 @@ export function buildGlSyncBatch(
 function appendYearDisposals(
   entries: GlJournalEntry[],
   assets: readonly AssetRecord[],
-  run: { readonly taxYear: number; readonly regime: TaxRegime; readonly accum: GlAccountRef },
+  run: { readonly taxYear: number; readonly regime: TaxRegime; readonly accum: GlAccountRef; readonly book: BookType },
 ): void {
   for (const asset of assets) {
     if (asset.disposal === undefined) continue;
     if (parseIsoDate(asset.disposal.disposedDate).year !== run.taxYear) continue;
-    entries.push(buildDisposalEntry(assets, asset, run.regime, run.accum));
+    entries.push(disposalOrExchangeEntry(assets, asset, run));
   }
+}
+
+function disposalOrExchangeEntry(
+  assets: readonly AssetRecord[],
+  asset: AssetRecord,
+  run: { readonly regime: TaxRegime; readonly accum: GlAccountRef; readonly book: BookType },
+): GlJournalEntry {
+  if (asset.disposal?.reason === 'exchange-1031') {
+    return buildExchange1031Entry(assets, asset, run.regime, run.accum);
+  }
+  return buildDisposalEntry(assets, asset, run.regime, run.accum);
 }
 
 function buildDepreciationEntry(
@@ -194,73 +173,3 @@ function buildDepreciationEntry(
   };
 }
 
-function buildDisposalEntry(
-  assets: readonly AssetRecord[],
-  asset: AssetRecord,
-  regime: TaxRegime,
-  accum: GlAccountRef,
-): GlJournalEntry {
-  const calc = calculateDisposal(assets, asset.id, regime);
-  const pair = glAssetAccountPair(asset.category);
-  const lines: GlJournalLine[] = [];
-
-  if (calc.netProceedsCents > 0n) {
-    lines.push({
-      accountCode: '1010',
-      accountName: 'Cash - Operating',
-      debitCents: calc.netProceedsCents,
-      creditCents: 0n,
-      memo: `Proceeds from disposal of ${asset.name}`,
-    });
-  }
-  if (calc.allocatedAccumulatedDeprCents > 0n) {
-    lines.push({
-      accountCode: accum.accountCode,
-      accountName: accum.accountName,
-      debitCents: calc.allocatedAccumulatedDeprCents,
-      creditCents: 0n,
-      memo: `Clear accumulated depreciation for ${asset.name}`,
-    });
-  }
-  lines.push({
-    accountCode: pair.assetCode,
-    accountName: pair.assetName,
-    debitCents: 0n,
-    creditCents: calc.allocatedCostCents,
-    memo: `Remove cost basis of ${asset.name}`,
-  });
-  appendGainLossLine(lines, calc.realizedGainLossCents, asset.name);
-
-  const totalDr = lines.reduce((acc, l) => acc + l.debitCents, 0n);
-  const totalCr = lines.reduce((acc, l) => acc + l.creditCents, 0n);
-  const key = sha256Hex(`disp|${asset.id}|${calc.disposedDate}|${totalDr.toString()}`);
-  return {
-    idempotencyKey: `sfa-disp-${key.slice(0, 16)}`,
-    date: calc.disposedDate,
-    reference: `SFA-DISP-${asset.id}`,
-    memo: `Disposal of ${asset.name}`,
-    lines,
-    totalDebitsCents: totalDr,
-    totalCreditsCents: totalCr,
-  };
-}
-
-function appendGainLossLine(lines: GlJournalLine[], gainLoss: bigint, name: string): void {
-  if (gainLoss > 0n) {
-    lines.push({
-      accountCode: '7100',
-      accountName: 'Gain on Disposal of Fixed Assets',
-      debitCents: 0n,
-      creditCents: gainLoss,
-      memo: `Gain on disposal of ${name}`,
-    });
-  } else if (gainLoss < 0n) {
-    lines.push({
-      accountCode: '7200',
-      accountName: 'Loss on Disposal of Fixed Assets',
-      debitCents: -gainLoss,
-      creditCents: 0n,
-      memo: `Loss on disposal of ${name}`,
-    });
-  }
-}

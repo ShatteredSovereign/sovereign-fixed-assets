@@ -116,6 +116,57 @@ describe('GL export COA defaults and overrides', () => {
     assert.equal(namedLines.find((l) => l.creditCents > 0n)?.accountCode, '1510');
   });
 
+  it('books a 1031 exchange as a like-kind transfer, not a cash sale', () => {
+    const relinquished = sampleAsset({
+      id: 'RE-OLD',
+      name: 'Old Building',
+      category: 'commercial-building',
+      placedInServiceDate: '2020-01-15',
+      costCents: 20_000_000n,
+      propertyClass: 39,
+      disposal: {
+        disposedDate: '2026-06-15',
+        proceedsCents: 25_000_000n,
+        sellingExpensesCents: 0n,
+        disposedPortionBps: 10_000n,
+        reason: 'exchange-1031',
+        notes: '§1031 exchange into RE-NEW',
+      },
+    });
+    const replacement = sampleAsset({
+      id: 'RE-NEW',
+      name: 'New Building',
+      category: 'commercial-building',
+      placedInServiceDate: '2026-06-15',
+      costCents: 16_708_767n,
+      propertyClass: 39,
+      exchange1031SourceId: 'RE-OLD',
+    });
+    const batch = buildGlSyncBatch([relinquished, replacement], 2026, 'gaap');
+    assert.equal(batch.balanced, true);
+    const entry = batch.entries.find((e) => e.reference === 'SFA-1031-RE-OLD');
+    assert.ok(entry);
+    assert.equal(entry.lines.some((l) => l.accountCode === '1010' && l.debitCents === 25_000_000n), false);
+    assert.equal(entry.lines.some((l) => l.memo.includes('replacement property')), true);
+    assert.equal(entry.lines.some((l) => l.memo.includes('like-kind exchange')), true);
+
+    const missingReplacement = buildGlSyncBatch([relinquished], 2026, 'federal-tax');
+    const orphan = missingReplacement.entries.find((e) => e.reference === 'SFA-1031-RE-OLD');
+    assert.ok(orphan);
+    assert.equal(missingReplacement.balanced, true);
+    assert.equal(orphan.lines.some((l) => l.accountCode === '1010' && l.debitCents > 0n), true);
+
+    const bootPaidReplacement = sampleAsset({
+      ...replacement,
+      costCents: replacement.costCents + 500_000n,
+    });
+    const bootPaid = buildGlSyncBatch([relinquished, bootPaidReplacement], 2026, 'gaap');
+    const paid = bootPaid.entries.find((e) => e.reference === 'SFA-1031-RE-OLD');
+    assert.ok(paid);
+    assert.equal(bootPaid.balanced, true);
+    assert.equal(paid.lines.some((l) => l.accountCode === '1010' && l.creditCents > 0n), true);
+  });
+
   it('clears 1510 on disposal and removes computer cost from 1500, not 1510', () => {
     const disposed = sampleAsset({
       id: 'GL-D',

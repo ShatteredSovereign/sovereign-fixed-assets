@@ -6,9 +6,6 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FixedAssetError } from '../core/errors.ts';
-import { parseMoneyToCents } from '../core/money.ts';
-import { parseMacrsClassInputDetailed } from '../engine/asset-validation.ts';
-import type { AssetCategory, AssetRecord, PropertyClass } from '../engine/types.ts';
 import type { createFixedAssetsModuleAdapter } from '../module/contract.ts';
 import { csrfFromBody, mutationCsrfDenied } from './csrf.ts';
 import { importCsvFromUiBody } from './import-api.ts';
@@ -17,11 +14,8 @@ import { importCsvFromUiBody } from './import-api.ts';
 export type UiAdapter = ReturnType<typeof createFixedAssetsModuleAdapter>;
 
 const MAX_BODY_BYTES = 1024 * 1024;
-const RESIDENTIAL_CLASS = 27.5;
-const NONRESIDENTIAL_CLASS = 39;
 const HTTP_OK = 200;
 const HTTP_CREATED = 201;
-const HTTP_SEE_OTHER = 303;
 const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
 const ICON_CACHE_SECONDS = 3600;
@@ -79,63 +73,6 @@ export function loadCrownIcon(): Buffer | null {
     if (existsSync(p)) return readFileSync(p);
   }
   return null;
-}
-
-/** Create an asset from a JSON or form POST body. */
-export async function handleAddAssetPost(
-  req: IncomingMessage,
-  res: ServerResponse,
-  adapter: UiAdapter,
-  mutation: UiMutationContext,
-): Promise<void> {
-  const raw = await readBody(req);
-  const denied = mutationCsrfDenied(req, mutation.origin, mutation.csrfToken, csrfFromBody(raw, req.headers['content-type']));
-  if (denied !== null) {
-    sendJson(res, HTTP_FORBIDDEN, { error: denied });
-    return;
-  }
-  const isJson = (req.headers['content-type'] ?? '').includes('application/json');
-  const fields = isJson
-    ? (JSON.parse(raw) as Record<string, string>)
-    : Object.fromEntries(new URLSearchParams(raw).entries());
-  const record = assetFromFields(fields);
-  adapter.store.addAsset(record, adapter.context.activeSeatRole);
-  if (isJson) {
-    sendJson(res, HTTP_CREATED, { created: record });
-    return;
-  }
-  res.writeHead(HTTP_SEE_OTHER, { location: '/' });
-  res.end();
-}
-
-function assetFromFields(fields: Readonly<Record<string, string>>): AssetRecord {
-  const parsed = parseMacrsClassInputDetailed(fieldOf(fields, 'propertyClass', '5'));
-  const str = parsed.isShortTermRental;
-  return {
-    id: fieldOf(fields, 'id'),
-    name: fieldOf(fields, 'name'),
-    category: uiCategoryForClass(parsed.propertyClass, str),
-    placedInServiceDate: fieldOf(fields, 'placedInServiceDate'),
-    costCents: parseMoneyToCents(fieldOf(fields, 'cost', '0')),
-    propertyClass: parsed.propertyClass,
-    ...(str ? { isShortTermRental: true, assetClass: 'str-39' as const } : {}),
-    taxMethod: 'macrs-gds',
-    sec179RequestedCents: parseMoneyToCents(fieldOf(fields, 'sec179', '0')),
-    bonusOptOut: false,
-    listedProperty: 'none',
-    businessUseBps: 10_000n,
-    gaap: { method: 'sl', usefulLifeYears: Math.ceil(parsed.propertyClass), salvageValueCents: 0n },
-  };
-}
-
-function uiCategoryForClass(propertyClass: PropertyClass, str: boolean): AssetCategory {
-  if (str || propertyClass === NONRESIDENTIAL_CLASS) return 'commercial-building';
-  if (propertyClass === RESIDENTIAL_CLASS) return 'residential-building';
-  return 'machinery-equipment';
-}
-
-function fieldOf(fields: Readonly<Record<string, string>>, key: string, fallback = ''): string {
-  return (fields[key] ?? fallback).trim();
 }
 
 /** Import a CSV payload after CSRF and same-origin checks. */
